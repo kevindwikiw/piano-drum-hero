@@ -301,13 +301,31 @@ async function loadCommunitySongs() {
 void loadCommunitySongs();
 function populateSongSelector() {
   selectSong.innerHTML = "";
+  const groups = new Map<string, { label: string; items: { song: import("./song/types").Song; idx: number }[] }>();
+
   songs.forEach((song, idx) => {
-    const opt = document.createElement("option");
-    opt.value = idx.toString();
-    const stars = formatDifficultyStars(computeSongDifficultyRating(song));
-    opt.textContent = `${stars} ${song.title} (${song.artist})`;
-    selectSong.appendChild(opt);
+    const key = song.tier ? `tier-${song.tier}` : "custom";
+    const label = song.tierLabel ?? (song.tier ? `Tier ${song.tier}` : "Custom & Community");
+    let group = groups.get(key);
+    if (!group) {
+      group = { label, items: [] };
+      groups.set(key, group);
+    }
+    group.items.push({ song, idx });
   });
+
+  for (const group of groups.values()) {
+    const optgroup = document.createElement("optgroup");
+    optgroup.label = group.label;
+    for (const { song, idx } of group.items) {
+      const opt = document.createElement("option");
+      opt.value = idx.toString();
+      const stars = formatDifficultyStars(computeSongDifficultyRating(song));
+      opt.textContent = `${stars} ${song.title} (${song.artist})`;
+      optgroup.appendChild(opt);
+    }
+    selectSong.appendChild(optgroup);
+  }
 }
 populateSongSelector();
 
