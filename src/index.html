@@ -353,7 +353,7 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 20px;
+      padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
       background: var(--bg-canvas, #0d1016);
     }
 
@@ -515,6 +515,39 @@
     .song-card-meta {
       font-size: 11px;
       color: var(--text-muted);
+    }
+
+    @media (max-width: 640px) {
+      .launcher-card {
+        padding: 14px;
+        gap: 10px;
+        max-height: 92dvh;
+        border-radius: 14px;
+      }
+
+      .launcher-title {
+        font-size: 16px;
+      }
+
+      .launcher-tiers {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        padding-bottom: 2px;
+      }
+
+      .tier-tab {
+        white-space: nowrap;
+        flex-shrink: 0;
+      }
+
+      .launcher-songs {
+        grid-template-columns: 1fr;
+      }
+
+      #btn-open-launcher {
+        max-width: 145px;
+      }
     }
 
     /* Unified Telemetry Strip (no boxy card clutter) */
