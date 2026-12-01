@@ -188,6 +188,8 @@ export class PianoRenderer {
     left: null,
     right: null,
   };
+  private keyStrikePulse = new Float32Array(128);
+  private prevKeyLit = new Uint8Array(128);
 
   private smoothAnchor(hand: "left" | "right", targetMidi: number, dt: number): number {
     const prev = this.smoothedAnchorMidi[hand];
@@ -406,6 +408,13 @@ export class PianoRenderer {
 
     const idleCache = this.ensureIdleCache(layout, pianoHeight, dpr, theme);
 
+    const decay = 0.12;
+    for (let m = 0; m < 128; m++) {
+      if (this.keyStrikePulse[m] > 0) {
+        this.keyStrikePulse[m] = Math.max(0, this.keyStrikePulse[m] - decay);
+      }
+    }
+
     if (idleCache) {
       ctx.drawImage(idleCache, 0, 0, layout.totalWidth, pianoHeight);
 
@@ -413,9 +422,19 @@ export class PianoRenderer {
       for (const key of layout.whiteKeys) {
         const target = isTarget(key.midi);
         const isActive = activeMidis.has(key.midi);
+        const lit = isActive || target ? 1 : 0;
+        if (lit && !this.prevKeyLit[key.midi]) {
+          this.keyStrikePulse[key.midi] = 1;
+        }
+        this.prevKeyLit[key.midi] = lit;
         if (isActive || target) {
           this.ensureGradients(ctx, pianoHeight, theme);
           this.drawWhiteKey(ctx, key, isActive, target, getHand(key.midi), theme);
+          const pulse = this.keyStrikePulse[key.midi];
+          if (pulse > 0.02) {
+            ctx.fillStyle = `rgba(255, 255, 255, ${0.42 * pulse})`;
+            ctx.fillRect(key.x + 1, 0, key.width - 2, Math.min(22, pianoHeight * 0.22));
+          }
           drewWhiteOverlay = true;
         }
       }
