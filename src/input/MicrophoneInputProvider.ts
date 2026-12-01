@@ -42,9 +42,31 @@ export class MicrophoneInputProvider implements InputProvider {
     });
 
     const source = this.audioCtx.createMediaStreamSource(this.stream);
+
+    // Piano-tuned noise reduction & sensitivity boost (avoids browser voice-only noiseSuppression cutting sustain)
+    const highPass = this.audioCtx.createBiquadFilter();
+    highPass.type = "highpass";
+    highPass.frequency.value = 80;
+    highPass.Q.value = 0.7;
+
+    const lowPass = this.audioCtx.createBiquadFilter();
+    lowPass.type = "lowpass";
+    lowPass.frequency.value = 4200;
+    lowPass.Q.value = 0.7;
+
+    const compressor = this.audioCtx.createDynamicsCompressor();
+    compressor.threshold.value = -36;
+    compressor.knee.value = 24;
+    compressor.ratio.value = 6;
+    compressor.attack.value = 0.003;
+    compressor.release.value = 0.15;
+
     this.analyser = this.audioCtx.createAnalyser();
     this.analyser.fftSize = 2048;
-    source.connect(this.analyser);
+    source.connect(highPass);
+    highPass.connect(lowPass);
+    lowPass.connect(compressor);
+    compressor.connect(this.analyser);
 
     this.buffer = new Float32Array(this.analyser.fftSize);
     this.scratch = createPitchScratch(this.analyser.fftSize);
