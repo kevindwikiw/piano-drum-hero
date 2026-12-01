@@ -386,12 +386,14 @@ export class WebGLWaterfallRenderer {
           : (keyPos.isBlack ? theme.rhBlackRgb : theme.rhWhiteRgb);
 
         this.pushQuad(lane.x, noteY, lane.width, noteHeight, r, g, b, 1.0, 5.0);
-        // Lightweight GPU impact glow on the tile's leading edge for the first 140ms of hit
-        if (timeDiff <= 0 && timeDiff >= -0.14) {
-          const impact = 1 + timeDiff / 0.14;
+        // Consistent GPU impact glow peaking right at hit-line (timeDiff = 0) for any note length
+        const absDiff = Math.abs(timeDiff);
+        if (absDiff <= 0.10 && noteY < height - 2) {
+          const impact = 1 - absDiff / 0.10;
+          const glowY = Math.max(noteY, Math.min(height - 8, noteY + noteHeight - 8));
           this.pushQuad(
             lane.x - 1,
-            Math.max(noteY, height - 10),
+            glowY,
             lane.width + 2,
             8,
             Math.min(1, r + 0.35),
