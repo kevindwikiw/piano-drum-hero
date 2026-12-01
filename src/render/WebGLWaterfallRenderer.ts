@@ -386,6 +386,21 @@ export class WebGLWaterfallRenderer {
           : (keyPos.isBlack ? theme.rhBlackRgb : theme.rhWhiteRgb);
 
         this.pushQuad(lane.x, noteY, lane.width, noteHeight, r, g, b, 1.0, 5.0);
+        // Lightweight GPU impact glow on the tile's leading edge for the first 140ms of hit
+        if (timeDiff <= 0 && timeDiff >= -0.14) {
+          const impact = 1 + timeDiff / 0.14;
+          this.pushQuad(
+            lane.x - 1,
+            Math.max(noteY, height - 10),
+            lane.width + 2,
+            8,
+            Math.min(1, r + 0.35),
+            Math.min(1, g + 0.35),
+            Math.min(1, b + 0.35),
+            0.75 * impact,
+            4.0
+          );
+        }
       }
     }
 
