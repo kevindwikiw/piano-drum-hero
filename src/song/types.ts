@@ -1,4 +1,5 @@
 export type Hand = "right" | "left";
+export type DifficultyLevel = "easy" | "medium" | "hard" | "expert";
 
 export interface SongNote {
   midiNumber: number;
@@ -24,5 +25,6 @@ export interface Song {
   bpm: number;
   duration: number; // in seconds
   instrument?: "piano" | "drum";
+  difficulty?: DifficultyLevel;
   tracks: Track[];
 }

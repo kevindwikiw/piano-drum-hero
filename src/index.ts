@@ -13,6 +13,12 @@ import { PianoSynth } from "./audio/pianoSynth";
 import { collectNotesInWindow } from "./audio/demoPlayback";
 import { partitionSongHands } from "./song/handSplitter";
 import { assignSongFingering, getUpcomingHandGuide, type FingeringStyle } from "./song/fingering";
+import {
+  arrangeSongForDifficulty,
+  computeSongDifficultyRating,
+  formatDifficultyStars,
+  type DifficultyLevel,
+} from "./song/difficulty";
 import { loadCustomSongs, saveCustomSong } from "./song/songLibrary";
 import { GameEngine, type HandPracticeMode } from "./game/GameEngine";
 import { calculateKeyPositions, PianoRenderer, type HandGuideState } from "./render/PianoRenderer";
@@ -45,6 +51,7 @@ const staffCtx = (staffCanvas.getContext("2d", { alpha: false }) || staffCanvas.
 const staffContainer = document.getElementById("staff-container") as HTMLElement;
 const selectInstrument = document.getElementById("select-instrument") as HTMLSelectElement;
 const selectSong = document.getElementById("select-song") as HTMLSelectElement;
+const difficultyPills = document.getElementById("difficulty-pills") as HTMLDivElement;
 const rowHand = document.getElementById("row-hand") as HTMLElement | null;
 const rowFingering = document.getElementById("row-fingering") as HTMLElement | null;
 const hudTitle = document.querySelector(".hud-title") as HTMLElement | null;
@@ -101,12 +108,15 @@ if (selectFingering) {
 
 // Helper to create playable song with hand partitioning & ergonomic fingering (1-5) for Piano,
 // or normalized 7-lane General MIDI percussion tracks for Drum.
+let currentDifficulty: DifficultyLevel = "expert";
+
 function createPlayableSong(baseSong: import("./song/types").Song) {
-  if (currentInstrument === "drum" || baseSong.instrument === "drum") {
-    const drumTracks = baseSong.tracks.filter((t) => t.isDrum);
-    const sourceTracks = drumTracks.length > 0 ? drumTracks : baseSong.tracks;
+  const arranged = arrangeSongForDifficulty(baseSong, currentDifficulty);
+  if (currentInstrument === "drum" || arranged.instrument === "drum") {
+    const drumTracks = arranged.tracks.filter((t) => t.isDrum);
+    const sourceTracks = drumTracks.length > 0 ? drumTracks : arranged.tracks;
     return {
-      ...baseSong,
+      ...arranged,
       instrument: "drum" as const,
       tracks: sourceTracks.map((t) => ({
         ...t,
@@ -119,7 +129,7 @@ function createPlayableSong(baseSong: import("./song/types").Song) {
       })),
     };
   }
-  return assignSongFingering(partitionSongHands(baseSong), currentFingeringStyle);
+  return assignSongFingering(partitionSongHands(arranged), currentFingeringStyle);
 }
 
 // State
@@ -294,7 +304,8 @@ function populateSongSelector() {
   songs.forEach((song, idx) => {
     const opt = document.createElement("option");
     opt.value = idx.toString();
-    opt.textContent = `${song.title} (${song.artist})`;
+    const stars = formatDifficultyStars(computeSongDifficultyRating(song));
+    opt.textContent = `${stars} ${song.title} (${song.artist})`;
     selectSong.appendChild(opt);
   });
 }
@@ -691,6 +702,18 @@ function switchInstrument(inst: "piano" | "drum") {
 
 selectInstrument.addEventListener("change", () => {
   switchInstrument(selectInstrument.value as "piano" | "drum");
+});
+
+difficultyPills?.addEventListener("click", (e) => {
+  const btn = (e.target as HTMLElement).closest<HTMLButtonElement>(".diff-pill");
+  if (!btn) return;
+  const level = btn.dataset.level as DifficultyLevel | undefined;
+  if (!level || level === currentDifficulty) return;
+  currentDifficulty = level;
+  difficultyPills.querySelectorAll(".diff-pill").forEach((el) => {
+    el.classList.toggle("active", el === btn);
+  });
+  selectSong.dispatchEvent(new Event("change"));
 });
 
 selectSong.addEventListener("change", async () => {
