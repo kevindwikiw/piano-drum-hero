@@ -13,10 +13,7 @@ import { PianoSynth } from "./audio/pianoSynth";
 import { collectNotesInWindow } from "./audio/demoPlayback";
 import { partitionSongHands } from "./song/handSplitter";
 import { assignSongFingering, getUpcomingHandGuide, type FingeringStyle } from "./song/fingering";
-import {
-  computeSongDifficultyRating,
-  formatDifficultyStars,
-} from "./song/difficulty";
+import { computeSongDifficultyRating } from "./song/difficulty";
 import { loadCustomSongs, saveCustomSong } from "./song/songLibrary";
 import { GameEngine, type HandPracticeMode } from "./game/GameEngine";
 import { calculateKeyPositions, PianoRenderer, type HandGuideState } from "./render/PianoRenderer";
@@ -320,8 +317,8 @@ function populateSongSelector() {
     for (const { song, idx } of group.items) {
       const opt = document.createElement("option");
       opt.value = idx.toString();
-      const stars = formatDifficultyStars(computeSongDifficultyRating(song));
-      opt.textContent = `${stars} ${song.title} (${song.artist})`;
+      const lv = computeSongDifficultyRating(song);
+      opt.textContent = `[Lv.${lv}] ${song.title} (${song.artist})`;
       optgroup.appendChild(opt);
     }
     selectSong.appendChild(optgroup);
@@ -765,10 +762,10 @@ function renderLauncher() {
     const card = document.createElement("button");
     card.type = "button";
     card.className = `song-card${idx === currentIdx ? " active" : ""}`;
-    const stars = formatDifficultyStars(computeSongDifficultyRating(song));
+    const lv = computeSongDifficultyRating(song);
     const dur = Math.round(song.duration);
     card.innerHTML = `
-      <div class="song-card-stars">${stars}</div>
+      <div class="song-card-badge lv-${lv}">LEVEL ${lv}</div>
       <div class="song-card-title">${song.title}</div>
       <div class="song-card-meta">${song.artist} · ${song.bpm} BPM · ${dur}s</div>
     `;
