@@ -60,8 +60,9 @@ Bun.serve({
         if (!client) return jsonResponse({ songs: [] });
         try {
           await ensureSchema(client);
+          // Return lightweight metadata only; tracks_json is lazy-loaded via GET /api/songs/:id
           const res = await client.execute(
-            `SELECT id, title, artist, bpm, duration, instrument, tracks_json
+            `SELECT id, title, artist, bpm, duration, instrument
              FROM songs ORDER BY created_at DESC LIMIT 100`
           );
           const songs = res.rows.map((r) => ({
@@ -71,7 +72,7 @@ Bun.serve({
             bpm: Number(r.bpm),
             duration: Number(r.duration),
             instrument: r.instrument === "drum" ? "drum" : "piano",
-            tracks: JSON.parse(String(r.tracks_json)),
+            tracks: [],
           }));
           return jsonResponse({ songs });
         } catch (err) {
@@ -118,6 +119,38 @@ Bun.serve({
       }
 
       return jsonResponse({ error: "Method not allowed" }, 405);
+    }
+
+    // 1b. Lazy-load full song tracks by ID
+    if (url.pathname.startsWith("/api/songs/") && req.method === "GET") {
+      const client = getDb();
+      if (!client) return jsonResponse({ error: "Turso DB not configured" }, 503);
+      const id = decodeURIComponent(url.pathname.slice("/api/songs/".length));
+      try {
+        await ensureSchema(client);
+        const res = await client.execute({
+          sql: `SELECT id, title, artist, bpm, duration, instrument, tracks_json FROM songs WHERE id = ? LIMIT 1`,
+          args: [id],
+        });
+        if (res.rows.length === 0) {
+          return jsonResponse({ error: "Song not found" }, 404);
+        }
+        const r = res.rows[0];
+        return jsonResponse({
+          song: {
+            id: String(r.id),
+            title: String(r.title),
+            artist: String(r.artist),
+            bpm: Number(r.bpm),
+            duration: Number(r.duration),
+            instrument: r.instrument === "drum" ? "drum" : "piano",
+            tracks: JSON.parse(String(r.tracks_json)),
+          },
+        });
+      } catch (err) {
+        console.error("GET /api/songs/:id error:", err);
+        return jsonResponse({ error: "Failed to load song" }, 500);
+      }
     }
 
     // 2. Static Assets from dist/

@@ -693,10 +693,24 @@ selectInstrument.addEventListener("change", () => {
   switchInstrument(selectInstrument.value as "piano" | "drum");
 });
 
-selectSong.addEventListener("change", () => {
+selectSong.addEventListener("change", async () => {
   stopDemo();
   const idx = parseInt(selectSong.value, 10);
-  currentSong = createPlayableSong(songs[idx]);
+  let chosen = songs[idx];
+  if (chosen && chosen.tracks.length === 0) {
+    try {
+      const res = await fetch(`/api/songs/${encodeURIComponent(chosen.id)}`);
+      if (res.ok) {
+        const data = (await res.json()) as { song?: import("./song/types").Song };
+        if (data.song && Array.isArray(data.song.tracks)) {
+          chosen.tracks = data.song.tracks;
+        }
+      }
+    } catch {
+      // ignore if offline
+    }
+  }
+  currentSong = createPlayableSong(chosen);
   engine.setSong(currentSong);
   updateSongMidiRange();
   showToast(`Loaded song: ${currentSong.title}`);
@@ -1066,6 +1080,12 @@ function gameLoop(now: number) {
     !hasParticles
   ) {
     requestAnimationFrame(gameLoop);
+
+if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    void navigator.serviceWorker.register("/sw.js").catch(() => {});
+  });
+}
     return;
   }
   forceRender = false;
@@ -1408,6 +1428,18 @@ function gameLoop(now: number) {
   }
 
   requestAnimationFrame(gameLoop);
+
+if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    void navigator.serviceWorker.register("/sw.js").catch(() => {});
+  });
+}
 }
 
 requestAnimationFrame(gameLoop);
+
+if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    void navigator.serviceWorker.register("/sw.js").catch(() => {});
+  });
+}

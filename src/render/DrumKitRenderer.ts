@@ -7,6 +7,8 @@ const APPROACH_WINDOW_SEC = 1.35;
 
 export class DrumKitRenderer {
   private lastHitTimeByMidi = new Map<number, number>();
+  private bgCacheCanvas: HTMLCanvasElement | null = null;
+  private bgCacheKey = "";
 
   public triggerHit(midiNumber: number): void {
     this.lastHitTimeByMidi.set(midiNumber, performance.now());
@@ -20,20 +22,46 @@ export class DrumKitRenderer {
     return false;
   }
 
-  public render(
-    ctx: CanvasRenderingContext2D,
+  private ensureBgCache(
     pieces: DrumPieceLayout[],
-    notes: SongNote[],
-    currentTime: number,
     width: number,
     height: number,
-    activeMidis: Set<number>,
-    targetMidis: Set<number>,
-    theme: AppTheme = THEMES.concert
-  ): void {
-    ctx.save();
+    dpr: number,
+    theme: AppTheme
+  ): HTMLCanvasElement | null {
+    if (typeof document === "undefined") return null;
 
-    // 1. Studio floor & subtle acoustic drum rug
+    const key = `${width}x${height}x${dpr}x${theme.id}`;
+    if (this.bgCacheCanvas && this.bgCacheKey === key) {
+      return this.bgCacheCanvas;
+    }
+
+    if (!this.bgCacheCanvas) {
+      this.bgCacheCanvas = document.createElement("canvas");
+    }
+    const cache = this.bgCacheCanvas;
+    cache.width = Math.max(1, Math.round(width * dpr));
+    cache.height = Math.max(1, Math.round(height * dpr));
+
+    const cctx = cache.getContext("2d");
+    if (!cctx) return null;
+
+    cctx.save();
+    cctx.scale(dpr, dpr);
+    this.drawStaticStage(cctx, pieces, width, height, theme);
+    cctx.restore();
+
+    this.bgCacheKey = key;
+    return cache;
+  }
+
+  private drawStaticStage(
+    ctx: CanvasRenderingContext2D,
+    pieces: DrumPieceLayout[],
+    width: number,
+    height: number,
+    theme: AppTheme
+  ): void {
     ctx.fillStyle = theme.stageBgHex;
     ctx.fillRect(0, 0, width, height);
 
@@ -51,7 +79,6 @@ export class DrumKitRenderer {
     ctx.fill();
     ctx.stroke();
 
-    // 2. Subtle hardware rack / cymbal stand arms
     const byId = new Map(pieces.map((p) => [p.lane.id, p]));
     const kick = byId.get("kick");
     const tom1 = byId.get("tom1");
@@ -90,6 +117,31 @@ export class DrumKitRenderer {
       ctx.lineTo(ride.cx, ride.cy);
       ctx.stroke();
     }
+  }
+
+  public render(
+    ctx: CanvasRenderingContext2D,
+    pieces: DrumPieceLayout[],
+    notes: SongNote[],
+    currentTime: number,
+    width: number,
+    height: number,
+    activeMidis: Set<number>,
+    targetMidis: Set<number>,
+    theme: AppTheme = THEMES.concert
+  ): void {
+    ctx.save();
+
+    // 1. Pre-baked static floor, rug, and hardware rack (1x drawImage blit)
+    const dpr = typeof ctx.getTransform === "function" ? ctx.getTransform().a || 1 : 1;
+    const bgCache = this.ensureBgCache(pieces, width, height, dpr, theme);
+    if (bgCache) {
+      ctx.drawImage(bgCache, 0, 0, width, height);
+    } else {
+      this.drawStaticStage(ctx, pieces, width, height, theme);
+    }
+
+    const byId = new Map(pieces.map((p) => [p.lane.id, p]));
 
     // 3. Draw each drum & cymbal (Kick first so toms/snare sit cleanly in front)
     const drawOrder = ["kick", "tom1", "tom2", "snare", "hihat", "crash", "ride"];
