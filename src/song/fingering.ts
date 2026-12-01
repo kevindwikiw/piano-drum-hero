@@ -504,8 +504,14 @@ export function getUpcomingHandGuide(
 /**
  * Assigns ergonomic piano fingerings (1-5) for both Right Hand and Left Hand across all tracks.
  */
+const songFingeringCache = new WeakMap<Song, Partial<Record<FingeringStyle, Song>>>();
+
 export function assignSongFingering(song: Song, style: FingeringStyle = "standard"): Song {
-  return {
+  let byStyle = songFingeringCache.get(song);
+  const cached = byStyle?.[style];
+  if (cached) return cached;
+
+  const result: Song = {
     ...song,
     tracks: song.tracks.map((track) => {
       const rh: SongNote[] = [];
@@ -522,4 +528,11 @@ export function assignSongFingering(song: Song, style: FingeringStyle = "standar
       return { ...track, notes: assigned };
     }),
   };
+
+  if (!byStyle) {
+    byStyle = {};
+    songFingeringCache.set(song, byStyle);
+  }
+  byStyle[style] = result;
+  return result;
 }
