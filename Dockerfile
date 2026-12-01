@@ -1,4 +1,4 @@
-# Stage 1: Build static bundle with Bun + Rsbuild
+# Stage 1: Install deps & build static bundle with Bun + Rsbuild
 FROM oven/bun:1-alpine AS builder
 WORKDIR /app
 
@@ -8,25 +8,16 @@ RUN bun install --frozen-lockfile
 COPY . .
 RUN bun run build
 
-# Stage 2: Serve static assets with Nginx on port 8080 (Fly.io default)
-FROM nginx:1.27-alpine
-COPY --from=builder /app/dist /usr/share/nginx/html
+# Stage 2: Serve static assets + Turso DB API via Bun.serve on port 8080
+FROM oven/bun:1-alpine
+WORKDIR /app
 
-RUN printf 'server {\n\
-  listen 8080;\n\
-  server_name _;\n\
-  root /usr/share/nginx/html;\n\
-  index index.html;\n\
-  gzip on;\n\
-  gzip_types text/plain text/css application/javascript application/json image/svg+xml;\n\
-  location /static/ {\n\
-    expires 1y;\n\
-    add_header Cache-Control "public, immutable";\n\
-  }\n\
-  location / {\n\
-    try_files $uri $uri/ /index.html;\n\
-  }\n\
-}\n' > /etc/nginx/conf.d/default.conf
+COPY --from=builder /app/node_modules ./node_modules
+COPY --from=builder /app/package.json ./package.json
+COPY --from=builder /app/dist ./dist
+COPY --from=builder /app/server.ts ./server.ts
+COPY --from=builder /app/schema.sql ./schema.sql
 
+ENV PORT=8080
 EXPOSE 8080
-CMD ["nginx", "-g", "daemon off;"]
+CMD ["bun", "run", "server.ts"]

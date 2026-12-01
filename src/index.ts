@@ -261,7 +261,34 @@ function updateSongMidiRange() {
 }
 updateSongMidiRange();
 
-// Setup Song Selector
+// Load shared community songs from Turso DB (/api/songs) in the background
+async function loadCommunitySongs() {
+  try {
+    const res = await fetch("/api/songs");
+    if (!res.ok) return;
+    const data = (await res.json()) as { songs?: import("./song/types").Song[] };
+    if (!Array.isArray(data.songs) || data.songs.length === 0) return;
+
+    const existingIds = new Set(customSongs.map((s) => s.id));
+    let added = false;
+    for (const s of data.songs) {
+      if (!existingIds.has(s.id)) {
+        customSongs.push(s);
+        existingIds.add(s.id);
+        added = true;
+      }
+    }
+    if (added) {
+      songs = getSongsForInstrument(currentInstrument);
+      const prevVal = selectSong.value;
+      populateSongSelector();
+      selectSong.value = prevVal;
+    }
+  } catch {
+    // Offline or local dev without server.ts — localStorage still works seamlessly
+  }
+}
+void loadCommunitySongs();
 function populateSongSelector() {
   selectSong.innerHTML = "";
   songs.forEach((song, idx) => {
@@ -796,6 +823,13 @@ async function importScoreFile(file: File) {
 
   saveCustomSong(imported);
   customSongs.push(imported);
+
+  // Share uploaded song to Turso DB (/api/songs) in the background
+  void fetch("/api/songs", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(imported),
+  }).catch(() => {});
 
   if (imported.instrument === "drum" && currentInstrument !== "drum") {
     selectInstrument.value = "drum";
