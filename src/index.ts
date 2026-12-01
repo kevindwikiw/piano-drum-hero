@@ -14,10 +14,8 @@ import { collectNotesInWindow } from "./audio/demoPlayback";
 import { partitionSongHands } from "./song/handSplitter";
 import { assignSongFingering, getUpcomingHandGuide, type FingeringStyle } from "./song/fingering";
 import {
-  arrangeSongForDifficulty,
   computeSongDifficultyRating,
   formatDifficultyStars,
-  type DifficultyLevel,
 } from "./song/difficulty";
 import { loadCustomSongs, saveCustomSong } from "./song/songLibrary";
 import { GameEngine, type HandPracticeMode } from "./game/GameEngine";
@@ -51,7 +49,12 @@ const staffCtx = (staffCanvas.getContext("2d", { alpha: false }) || staffCanvas.
 const staffContainer = document.getElementById("staff-container") as HTMLElement;
 const selectInstrument = document.getElementById("select-instrument") as HTMLSelectElement;
 const selectSong = document.getElementById("select-song") as HTMLSelectElement;
-const difficultyPills = document.getElementById("difficulty-pills") as HTMLDivElement;
+const launcherOverlay = document.getElementById("launcher-overlay") as HTMLDivElement;
+const btnOpenLauncher = document.getElementById("btn-open-launcher") as HTMLButtonElement;
+const btnCloseLauncher = document.getElementById("btn-close-launcher") as HTMLButtonElement;
+const launcherInstruments = document.getElementById("launcher-instruments") as HTMLDivElement;
+const launcherTiers = document.getElementById("launcher-tiers") as HTMLDivElement;
+const launcherSongs = document.getElementById("launcher-songs") as HTMLDivElement;
 const rowHand = document.getElementById("row-hand") as HTMLElement | null;
 const rowFingering = document.getElementById("row-fingering") as HTMLElement | null;
 const hudTitle = document.querySelector(".hud-title") as HTMLElement | null;
@@ -108,15 +111,12 @@ if (selectFingering) {
 
 // Helper to create playable song with hand partitioning & ergonomic fingering (1-5) for Piano,
 // or normalized 7-lane General MIDI percussion tracks for Drum.
-let currentDifficulty: DifficultyLevel = "expert";
-
 function createPlayableSong(baseSong: import("./song/types").Song) {
-  const arranged = arrangeSongForDifficulty(baseSong, currentDifficulty);
-  if (currentInstrument === "drum" || arranged.instrument === "drum") {
-    const drumTracks = arranged.tracks.filter((t) => t.isDrum);
-    const sourceTracks = drumTracks.length > 0 ? drumTracks : arranged.tracks;
+  if (currentInstrument === "drum" || baseSong.instrument === "drum") {
+    const drumTracks = baseSong.tracks.filter((t) => t.isDrum);
+    const sourceTracks = drumTracks.length > 0 ? drumTracks : baseSong.tracks;
     return {
-      ...arranged,
+      ...baseSong,
       instrument: "drum" as const,
       tracks: sourceTracks.map((t) => ({
         ...t,
@@ -129,7 +129,7 @@ function createPlayableSong(baseSong: import("./song/types").Song) {
       })),
     };
   }
-  return assignSongFingering(partitionSongHands(arranged), currentFingeringStyle);
+  return assignSongFingering(partitionSongHands(baseSong), currentFingeringStyle);
 }
 
 // State
@@ -722,17 +722,88 @@ selectInstrument.addEventListener("change", () => {
   switchInstrument(selectInstrument.value as "piano" | "drum");
 });
 
-difficultyPills?.addEventListener("click", (e) => {
-  const btn = (e.target as HTMLElement).closest<HTMLButtonElement>(".diff-pill");
-  if (!btn) return;
-  const level = btn.dataset.level as DifficultyLevel | undefined;
-  if (!level || level === currentDifficulty) return;
-  currentDifficulty = level;
-  difficultyPills.querySelectorAll(".diff-pill").forEach((el) => {
-    el.classList.toggle("active", el === btn);
+let activeLauncherTier = "tier-1";
+
+function renderLauncher() {
+  launcherInstruments.querySelectorAll<HTMLButtonElement>(".inst-tab").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.inst === currentInstrument);
   });
-  selectSong.dispatchEvent(new Event("change"));
+
+  const groups = new Map<string, { label: string; items: { song: import("./song/types").Song; idx: number }[] }>();
+  songs.forEach((song, idx) => {
+    const key = song.tier ? `tier-${song.tier}` : "custom";
+    const label = song.tierLabel ?? (song.tier ? `Tier ${song.tier}` : "Custom & Community");
+    let group = groups.get(key);
+    if (!group) {
+      group = { label, items: [] };
+      groups.set(key, group);
+    }
+    group.items.push({ song, idx });
+  });
+
+  if (!groups.has(activeLauncherTier)) {
+    activeLauncherTier = groups.keys().next().value ?? "tier-1";
+  }
+
+  launcherTiers.innerHTML = "";
+  for (const [key, group] of groups.entries()) {
+    const tab = document.createElement("button");
+    tab.type = "button";
+    tab.className = `tier-tab${key === activeLauncherTier ? " active" : ""}`;
+    tab.textContent = `${group.label} (${group.items.length})`;
+    tab.addEventListener("click", () => {
+      activeLauncherTier = key;
+      renderLauncher();
+    });
+    launcherTiers.appendChild(tab);
+  }
+
+  launcherSongs.innerHTML = "";
+  const activeGroup = groups.get(activeLauncherTier);
+  const currentIdx = parseInt(selectSong.value, 10);
+  for (const { song, idx } of activeGroup?.items ?? []) {
+    const card = document.createElement("button");
+    card.type = "button";
+    card.className = `song-card${idx === currentIdx ? " active" : ""}`;
+    const stars = formatDifficultyStars(computeSongDifficultyRating(song));
+    const dur = Math.round(song.duration);
+    card.innerHTML = `
+      <div class="song-card-stars">${stars}</div>
+      <div class="song-card-title">${song.title}</div>
+      <div class="song-card-meta">${song.artist} · ${song.bpm} BPM · ${dur}s</div>
+    `;
+    card.addEventListener("click", () => {
+      selectSong.value = idx.toString();
+      selectSong.dispatchEvent(new Event("change"));
+      launcherOverlay.classList.add("hidden");
+    });
+    launcherSongs.appendChild(card);
+  }
+}
+
+launcherInstruments.addEventListener("click", (e) => {
+  const btn = (e.target as HTMLElement).closest<HTMLButtonElement>(".inst-tab");
+  if (!btn) return;
+  const inst = btn.dataset.inst as "piano" | "drum" | undefined;
+  if (!inst) return;
+  if (inst !== currentInstrument) {
+    selectInstrument.value = inst;
+    switchInstrument(inst);
+  }
+  activeLauncherTier = "tier-1";
+  renderLauncher();
 });
+
+btnOpenLauncher.addEventListener("click", () => {
+  renderLauncher();
+  launcherOverlay.classList.remove("hidden");
+});
+
+btnCloseLauncher.addEventListener("click", () => {
+  launcherOverlay.classList.add("hidden");
+});
+
+renderLauncher();
 
 selectSong.addEventListener("change", async () => {
   stopDemo();
