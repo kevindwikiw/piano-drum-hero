@@ -1,0 +1,28 @@
+export type Hand = "right" | "left";
+
+export interface SongNote {
+  midiNumber: number;
+  startTime: number;  // in seconds
+  duration: number;   // in seconds
+  velocity?: number;
+  hand?: Hand;
+  finger?: 1 | 2 | 3 | 4 | 5;
+  anchorMidi?: number; // Thumb anchor MIDI for hand-guide rendering
+}
+
+export interface Track {
+  name: string;
+  channel?: number;
+  isDrum?: boolean;
+  notes: SongNote[];
+}
+
+export interface Song {
+  id: string;
+  title: string;
+  artist: string;
+  bpm: number;
+  duration: number; // in seconds
+  instrument?: "piano" | "drum";
+  tracks: Track[];
+}

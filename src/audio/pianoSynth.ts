@@ -1,0 +1,138 @@
+import { midiToFrequency } from "../core/notes";
+
+export function computePianoHarmonics(midiNumber: number): {
+  fundamental: number;
+  secondHarmonic: number;
+} {
+  const f = midiToFrequency(midiNumber);
+  return {
+    fundamental: f,
+    secondHarmonic: f * 2,
+  };
+}
+
+interface ActiveVoice {
+  osc1: OscillatorNode;
+  osc2: OscillatorNode;
+  gain: GainNode;
+}
+
+/**
+ * Lightweight zero-asset polyphonic Web Audio acoustic piano synthesizer.
+ * Uses a soft master DynamicsCompressor so multi-note chords never clip.
+ */
+export class PianoSynth {
+  private ctx: AudioContext | null = null;
+  private masterGain: GainNode | null = null;
+  private activeVoices = new Map<number, ActiveVoice>();
+
+  private ensureContext(): { ctx: AudioContext; out: AudioNode } | null {
+    if (typeof window === "undefined") return null;
+    if (!this.ctx) {
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      if (!AudioCtx) return null;
+      this.ctx = new AudioCtx();
+      const comp = this.ctx.createDynamicsCompressor();
+      comp.threshold.value = -14;
+      comp.knee.value = 18;
+      comp.ratio.value = 4;
+      comp.attack.value = 0.003;
+      comp.release.value = 0.15;
+      const master = this.ctx.createGain();
+      master.gain.value = 0.55;
+      master.connect(comp).connect(this.ctx.destination);
+      this.masterGain = master;
+    }
+    if (this.ctx.state === "suspended") {
+      void this.ctx.resume();
+    }
+    return { ctx: this.ctx, out: this.masterGain! };
+  }
+
+  private spawnVoice(midiNumber: number, velocity: number): ActiveVoice | null {
+    const audio = this.ensureContext();
+    if (!audio) return null;
+
+    const { ctx, out } = audio;
+    const now = ctx.currentTime;
+    const { fundamental, secondHarmonic } = computePianoHarmonics(midiNumber);
+    const velGain = Math.max(0.12, Math.min(1, velocity / 110)) * 0.42;
+
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0.001, now);
+    env.gain.linearRampToValueAtTime(velGain, now + 0.006); // crisp hammer attack
+    env.gain.exponentialRampToValueAtTime(velGain * 0.45, now + 0.22); // natural piano decay
+    env.gain.exponentialRampToValueAtTime(0.001, now + 1.8);
+
+    // Warm lowpass filter that mellows slightly after hammer strike
+    const filter = ctx.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.frequency.setValueAtTime(Math.min(6200, fundamental * 6.5), now);
+    filter.frequency.exponentialRampToValueAtTime(Math.min(2400, fundamental * 2.8), now + 0.45);
+
+    const osc1 = ctx.createOscillator();
+    osc1.type = "triangle";
+    osc1.frequency.setValueAtTime(fundamental, now);
+
+    const osc2 = ctx.createOscillator();
+    osc2.type = "sine";
+    osc2.frequency.setValueAtTime(secondHarmonic, now);
+
+    const h2Gain = ctx.createGain();
+    h2Gain.gain.value = 0.22;
+
+    osc1.connect(filter);
+    osc2.connect(h2Gain).connect(filter);
+    filter.connect(env).connect(out);
+
+    osc1.start(now);
+    osc2.start(now);
+
+    return { osc1, osc2, gain: env };
+  }
+
+  public noteOn(midiNumber: number, velocity: number = 96): void {
+    this.noteOff(midiNumber);
+    const voice = this.spawnVoice(midiNumber, velocity);
+    if (voice) {
+      this.activeVoices.set(midiNumber, voice);
+    }
+  }
+
+  public noteOff(midiNumber: number): void {
+    const voice = this.activeVoices.get(midiNumber);
+    if (!voice || !this.ctx) return;
+    this.activeVoices.delete(midiNumber);
+
+    const now = this.ctx.currentTime;
+    try {
+      voice.gain.gain.cancelScheduledValues(now);
+      voice.gain.gain.setValueAtTime(Math.max(0.001, voice.gain.gain.value), now);
+      voice.gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.14);
+      voice.osc1.stop(now + 0.16);
+      voice.osc2.stop(now + 0.16);
+    } catch {
+      // ignore if already stopped
+    }
+  }
+
+  public playNote(midiNumber: number, durationSec: number = 0.4, velocity: number = 92): void {
+    const voice = this.spawnVoice(midiNumber, velocity);
+    if (!voice || !this.ctx) return;
+
+    const now = this.ctx.currentTime;
+    const releaseAt = now + Math.max(0.08, Math.min(3.0, durationSec));
+    voice.gain.gain.setValueAtTime(0.18, releaseAt);
+    voice.gain.gain.exponentialRampToValueAtTime(0.0008, releaseAt + 0.18);
+    voice.osc1.stop(releaseAt + 0.2);
+    voice.osc2.stop(releaseAt + 0.2);
+  }
+
+  public stopAll(): void {
+    for (const midi of Array.from(this.activeVoices.keys())) {
+      this.noteOff(midi);
+    }
+  }
+}

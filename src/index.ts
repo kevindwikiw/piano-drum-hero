@@ -1,0 +1,1379 @@
+import { STARTER_SONGS } from "./song/starterSongs";
+import { STARTER_DRUM_SONGS } from "./drum/starterDrumSongs";
+import {
+  DRUM_KEY_MAP,
+  calculateDrumKitLayout,
+  getDrumLaneByMidi,
+  hitTestDrumKit,
+  normalizeDrumMidi,
+  type DrumPieceLayout,
+} from "./drum/drumKit";
+import { DrumSynth } from "./audio/drumSynth";
+import { PianoSynth } from "./audio/pianoSynth";
+import { collectNotesInWindow } from "./audio/demoPlayback";
+import { partitionSongHands } from "./song/handSplitter";
+import { assignSongFingering, getUpcomingHandGuide, type FingeringStyle } from "./song/fingering";
+import { loadCustomSongs, saveCustomSong } from "./song/songLibrary";
+import { GameEngine, type HandPracticeMode } from "./game/GameEngine";
+import { calculateKeyPositions, PianoRenderer, type HandGuideState } from "./render/PianoRenderer";
+import { DrumKitRenderer } from "./render/DrumKitRenderer";
+import { WaterfallRenderer } from "./render/WaterfallRenderer";
+import { WebGLWaterfallRenderer } from "./render/WebGLWaterfallRenderer";
+import { StaffRenderer } from "./render/StaffRenderer";
+import { DrumStaffRenderer } from "./render/DrumStaffRenderer";
+import { THEMES, loadSavedThemeId, saveThemeId, type ThemeId } from "./render/themes";
+import { findFirstNoteIndex, getCachedMaxDuration } from "./render/noteWindow";
+import { MicrophoneInputProvider } from "./input/MicrophoneInputProvider";
+import { WebMidiInputProvider } from "./input/WebMidiInputProvider";
+import { MockInputProvider } from "./input/MockInputProvider";
+import { parseMidiFile } from "./ui/midiLoader";
+import { parseMusicXml } from "./ui/musicXmlLoader";
+import { midiToNoteName } from "./core/notes";
+
+// Elements (GPU WebGL2 for Waterfall, VSync-locked Canvas 2D for Piano & Staff)
+const canvas = document.getElementById("game-canvas") as HTMLCanvasElement;
+const glWaterfall = new WebGLWaterfallRenderer(canvas);
+const ctx = glWaterfall.isSupported()
+  ? null
+  : (canvas.getContext("2d", { alpha: false }) || canvas.getContext("2d"));
+const pianoCanvas = document.getElementById("piano-canvas") as HTMLCanvasElement;
+const pianoCtx = (pianoCanvas.getContext("2d", { alpha: false }) || pianoCanvas.getContext("2d"))!;
+const drumCanvas = document.getElementById("drum-canvas") as HTMLCanvasElement;
+const drumCtx = (drumCanvas.getContext("2d", { alpha: false }) || drumCanvas.getContext("2d"))!;
+const staffCanvas = document.getElementById("staff-canvas") as HTMLCanvasElement;
+const staffCtx = (staffCanvas.getContext("2d", { alpha: false }) || staffCanvas.getContext("2d"))!;
+const staffContainer = document.getElementById("staff-container") as HTMLElement;
+const selectInstrument = document.getElementById("select-instrument") as HTMLSelectElement;
+const selectSong = document.getElementById("select-song") as HTMLSelectElement;
+const rowHand = document.getElementById("row-hand") as HTMLElement | null;
+const rowFingering = document.getElementById("row-fingering") as HTMLElement | null;
+const hudTitle = document.querySelector(".hud-title") as HTMLElement | null;
+const selectMode = document.getElementById("select-mode") as HTMLSelectElement;
+const selectHand = document.getElementById("select-hand") as HTMLSelectElement;
+const selectFingering = document.getElementById("select-fingering") as HTMLSelectElement | null;
+const selectView = document.getElementById("select-view") as HTMLSelectElement;
+const selectTheme = document.getElementById("select-theme") as HTMLSelectElement;
+const metaThemeColor = document.getElementById("meta-theme-color") as HTMLMetaElement | null;
+const selectInput = document.getElementById("select-input") as HTMLSelectElement;
+const btnUpload = document.getElementById("btn-upload") as HTMLButtonElement;
+const fileInput = document.getElementById("file-input") as HTMLInputElement;
+const btnTogglePlay = document.getElementById("btn-toggle-play") as HTMLButtonElement;
+const btnDemo = document.getElementById("btn-demo") as HTMLButtonElement | null;
+const btnRestart = document.getElementById("btn-restart") as HTMLButtonElement;
+const btnSettings = document.getElementById("btn-settings") as HTMLButtonElement | null;
+const settingsPopover = document.getElementById("settings-popover") as HTMLElement | null;
+const hudScore = document.getElementById("hud-score") as HTMLElement;
+const hudCombo = document.getElementById("hud-combo") as HTMLElement;
+const hudTime = document.getElementById("hud-time") as HTMLElement;
+const hudTarget = document.getElementById("hud-target") as HTMLElement;
+const statusToast = document.getElementById("status-toast") as HTMLElement;
+const dropzone = document.getElementById("dropzone") as HTMLElement;
+const countdownOverlay = document.getElementById("countdown-overlay") as HTMLElement;
+const countdownPill = document.getElementById("countdown-pill") as HTMLElement;
+const countdownNum = document.getElementById("countdown-num") as HTMLElement;
+const countdownSub = document.getElementById("countdown-sub") as HTMLElement;
+const endOverlay = document.getElementById("end-overlay") as HTMLElement;
+const endSongName = document.getElementById("end-song-name") as HTMLElement;
+const endScore = document.getElementById("end-score") as HTMLElement;
+const endCombo = document.getElementById("end-combo") as HTMLElement;
+const endHits = document.getElementById("end-hits") as HTMLElement;
+const btnEndClose = document.getElementById("btn-end-close") as HTMLButtonElement;
+const btnEndReplay = document.getElementById("btn-end-replay") as HTMLButtonElement;
+const timelineSlider = document.getElementById("timeline-slider") as HTMLInputElement;
+const timelineCur = document.getElementById("timeline-cur") as HTMLElement;
+const timelineTotal = document.getElementById("timeline-total") as HTMLElement;
+
+const FINGERING_STORAGE_KEY = "piano-hero:fingering";
+function loadSavedFingeringStyle(): FingeringStyle {
+  try {
+    const raw = typeof localStorage !== "undefined" ? localStorage.getItem(FINGERING_STORAGE_KEY) : null;
+    if (raw === "standard" || raw === "anchored" || raw === "relaxed" || raw === "off") return raw;
+  } catch {
+    // ignore
+  }
+  return "standard";
+}
+
+let currentFingeringStyle: FingeringStyle = loadSavedFingeringStyle();
+if (selectFingering) {
+  selectFingering.value = currentFingeringStyle;
+}
+
+// Helper to create playable song with hand partitioning & ergonomic fingering (1-5) for Piano,
+// or normalized 7-lane General MIDI percussion tracks for Drum.
+function createPlayableSong(baseSong: import("./song/types").Song) {
+  if (currentInstrument === "drum" || baseSong.instrument === "drum") {
+    const drumTracks = baseSong.tracks.filter((t) => t.isDrum);
+    const sourceTracks = drumTracks.length > 0 ? drumTracks : baseSong.tracks;
+    return {
+      ...baseSong,
+      instrument: "drum" as const,
+      tracks: sourceTracks.map((t) => ({
+        ...t,
+        isDrum: true,
+        notes: t.notes.map((n) => ({
+          ...n,
+          midiNumber: normalizeDrumMidi(n.midiNumber),
+          hand: "right" as const,
+        })),
+      })),
+    };
+  }
+  return assignSongFingering(partitionSongHands(baseSong), currentFingeringStyle);
+}
+
+// State
+let currentInstrument: "piano" | "drum" = "piano";
+let customSongs = loadCustomSongs();
+let songs = [...STARTER_SONGS, ...customSongs];
+let currentSong = createPlayableSong(songs[0]);
+const engine = new GameEngine(currentSong, { mode: "wait", handMode: "both" });
+
+function getSongsForInstrument(inst: "piano" | "drum"): import("./song/types").Song[] {
+  if (inst === "drum") {
+    const customDrums = customSongs.filter((s) => s.instrument === "drum" || s.tracks.some((t) => t.isDrum));
+    return [...STARTER_DRUM_SONGS, ...customDrums];
+  }
+  const customPianos = customSongs.filter((s) => s.instrument !== "drum");
+  return [...STARTER_SONGS, ...customPianos];
+}
+
+const micProvider = new MicrophoneInputProvider();
+const midiProvider = new WebMidiInputProvider();
+const mockProvider = new MockInputProvider();
+let activeProvider: import("./input/types").InputProvider = micProvider;
+
+const pianoRenderer = new PianoRenderer();
+const drumKitRenderer = new DrumKitRenderer();
+const drumSynth = new DrumSynth();
+const pianoSynth = new PianoSynth();
+const waterfallRenderer = new WaterfallRenderer();
+const staffRenderer = new StaffRenderer();
+const drumStaffRenderer = new DrumStaffRenderer();
+
+let cachedDrumPieces: DrumPieceLayout[] = [];
+let cachedDrumKitKey = "";
+
+const activeKeys = new Set<number>();
+let isPlaying = false;
+let isDemoPlaying = false;
+let demoPrevTime = -0.001;
+const reusableDemoNotes: import("./song/types").SongNote[] = [];
+let isCountingDown = false;
+let countdownTimers: number[] = [];
+let hasShownEndOverlay = false;
+let lastTimestamp = 0;
+let cachedLayout: ReturnType<typeof calculateKeyPositions> | null = null;
+let cachedLayoutKey = "";
+let cachedMinMidi = 48;
+let cachedMaxMidi = 84;
+let lastRenderedTime = -1;
+let lastRenderedActiveKeyCount = -1;
+let lastPianoHash = -1;
+let forceRender = true;
+type ViewMode = "both" | "waterfall" | "staff";
+let viewMode: ViewMode = "both";
+let currentTheme = THEMES[loadSavedThemeId()];
+
+function applyTheme(id: ThemeId) {
+  currentTheme = THEMES[id] ?? THEMES.concert;
+  document.documentElement.dataset.theme = currentTheme.id;
+  if (metaThemeColor) {
+    metaThemeColor.content = currentTheme.metaThemeColor;
+  }
+  if (selectTheme && selectTheme.value !== currentTheme.id) {
+    selectTheme.value = currentTheme.id;
+  }
+  lastPianoHash = -1;
+  forceRender = true;
+}
+applyTheme(currentTheme.id);
+const reusableExpectedMidis: number[] = [];
+const reusableHitTargetMidis = new Set<number>();
+const reusableTargets: import("./song/types").SongNote[] = [];
+let lastHudScore = "";
+let lastHudCombo = "";
+let lastHudTime = "";
+let lastHudTarget = "";
+let cachedSongDuration = 0;
+let isScrubbing = false;
+let lastTimelineSynced = -1;
+
+function syncTimelineUI(timeSec: number) {
+  const dur = Math.max(1, cachedSongDuration);
+  const clamped = Math.max(0, Math.min(dur, timeSec));
+  const pct = (clamped / dur) * 100;
+  timelineSlider.value = clamped.toFixed(2);
+  timelineSlider.style.setProperty("--progress", `${pct.toFixed(2)}%`);
+  timelineCur.textContent = formatTime(clamped);
+}
+
+function formatTime(seconds: number): string {
+  const s = Math.max(0, Math.floor(seconds));
+  const mins = Math.floor(s / 60);
+  const secs = s % 60;
+  return `${mins}:${secs < 10 ? "0" : ""}${secs}`;
+}
+const reusableTargetMidis = new Set<number>();
+const reusableTargetHands = new Map<number, import("./song/types").Hand>();
+const reusableTargetFingers = new Map<number, number>();
+const reusableTargetAnchors = new Map<number, number>();
+const reusableRhFingers: number[] = [];
+const reusableLhFingers: number[] = [];
+const reusableRhFingerToMidi = new Map<number, number>();
+const reusableLhFingerToMidi = new Map<number, number>();
+const persistentHandGuides: { left: HandGuideState | null; right: HandGuideState | null } = {
+  left: null,
+  right: null,
+};
+
+function updateSongMidiRange() {
+  forceRender = true;
+  hasShownEndOverlay = false;
+  closeEndOverlay();
+  pianoRenderer.resetHandAnimation();
+  persistentHandGuides.left = null;
+  persistentHandGuides.right = null;
+  const songNotes = engine.getNotes();
+  if (songNotes.length === 0) {
+    cachedMinMidi = 48;
+    cachedMaxMidi = 84;
+    cachedSongDuration = currentSong.duration || 0;
+    return;
+  }
+  let min = 108;
+  let max = 21;
+  let maxEnd = currentSong.duration || 0;
+  for (let i = 0; i < songNotes.length; i++) {
+    const n = songNotes[i];
+    const m = n.midiNumber;
+    if (m < min) min = m;
+    if (m > max) max = m;
+    const end = n.startTime + n.duration;
+    if (end > maxEnd) maxEnd = end;
+  }
+  cachedMinMidi = Math.max(21, min - 3);
+  cachedMaxMidi = Math.min(108, max + 3);
+  cachedSongDuration = maxEnd;
+  timelineSlider.max = String(Math.max(1, cachedSongDuration));
+  timelineTotal.textContent = formatTime(cachedSongDuration);
+  syncTimelineUI(0);
+}
+updateSongMidiRange();
+
+// Setup Song Selector
+function populateSongSelector() {
+  selectSong.innerHTML = "";
+  songs.forEach((song, idx) => {
+    const opt = document.createElement("option");
+    opt.value = idx.toString();
+    opt.textContent = `${song.title} (${song.artist})`;
+    selectSong.appendChild(opt);
+  });
+}
+populateSongSelector();
+
+// Keyboard map fallback for testing on computer keys (White keys: A, S, D, F, G, H, J, K -> C4 to C5)
+const KEYBOARD_MAP: Record<string, number> = {
+  a: 60, // C4
+  w: 61, // C#4
+  s: 62, // D4
+  e: 63, // D#4
+  d: 64, // E4
+  f: 65, // F4
+  t: 66, // F#4
+  g: 67, // G4
+  y: 68, // G#4
+  h: 69, // A4
+  u: 70, // A#4
+  j: 71, // B4
+  k: 72, // C5
+};
+
+// Multi-touch / Pointer input directly on #piano-canvas (supports iPad touchscreen & mouse)
+const pointerToMidi = new Map<number, number>();
+
+function hitTestInstrumentInput(clientX: number, clientY: number): number | null {
+  if (currentInstrument === "drum") {
+    const rect = drumCanvas.getBoundingClientRect();
+    return hitTestDrumKit(cachedDrumPieces, clientX - rect.left, clientY - rect.top);
+  }
+
+  if (!cachedLayout) return null;
+  const rect = pianoCanvas.getBoundingClientRect();
+  const x = clientX - rect.left;
+  const y = clientY - rect.top;
+  // Check black keys first since they sit visually on top of white keys
+  for (let i = 0; i < cachedLayout.blackKeys.length; i++) {
+    const k = cachedLayout.blackKeys[i];
+    if (x >= k.x && x <= k.x + k.width && y >= k.y && y <= k.y + k.height) {
+      return k.midi;
+    }
+  }
+  for (let i = 0; i < cachedLayout.whiteKeys.length; i++) {
+    const k = cachedLayout.whiteKeys[i];
+    if (x >= k.x && x <= k.x + k.width && y >= k.y && y <= k.y + k.height) {
+      return k.midi;
+    }
+  }
+  return null;
+}
+
+function releasePointerKey(pointerId: number) {
+  const oldMidi = pointerToMidi.get(pointerId);
+  if (oldMidi === undefined) return;
+  pointerToMidi.delete(pointerId);
+
+  // Only delete from activeKeys if no other finger is holding the same key
+  let stillHeld = false;
+  for (const m of pointerToMidi.values()) {
+    if (m === oldMidi) {
+      stillHeld = true;
+      break;
+    }
+  }
+  if (!stillHeld) {
+    activeKeys.delete(oldMidi);
+    if (currentInstrument === "piano") pianoSynth.noteOff(oldMidi);
+    forceRender = true;
+  }
+}
+
+function bindInstrumentPointerEvents(targetCanvas: HTMLCanvasElement) {
+  targetCanvas.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    targetCanvas.setPointerCapture(e.pointerId);
+    const midi = hitTestInstrumentInput(e.clientX, e.clientY);
+    if (midi !== null) {
+      pointerToMidi.set(e.pointerId, midi);
+      if (!activeKeys.has(midi)) {
+        activeKeys.add(midi);
+        forceRender = true;
+        if (currentInstrument === "drum") {
+          drumSynth.trigger(midi, 105);
+          drumKitRenderer.triggerHit(midi);
+        } else {
+          pianoSynth.noteOn(midi, 96);
+        }
+        handleNoteStrike(midi);
+      }
+    }
+  });
+
+  targetCanvas.addEventListener("pointermove", (e) => {
+    if (!pointerToMidi.has(e.pointerId)) return;
+    const nextMidi = hitTestInstrumentInput(e.clientX, e.clientY);
+    const prevMidi = pointerToMidi.get(e.pointerId);
+    if (nextMidi !== prevMidi) {
+      releasePointerKey(e.pointerId);
+      if (nextMidi !== null) {
+        pointerToMidi.set(e.pointerId, nextMidi);
+        if (!activeKeys.has(nextMidi)) {
+          activeKeys.add(nextMidi);
+          forceRender = true;
+          if (currentInstrument === "drum") {
+            drumSynth.trigger(nextMidi, 105);
+            drumKitRenderer.triggerHit(nextMidi);
+          } else {
+            pianoSynth.noteOn(nextMidi, 96);
+          }
+          handleNoteStrike(nextMidi);
+        }
+      }
+    }
+  });
+
+  targetCanvas.addEventListener("pointerup", (e) => releasePointerKey(e.pointerId));
+  targetCanvas.addEventListener("pointercancel", (e) => releasePointerKey(e.pointerId));
+}
+
+bindInstrumentPointerEvents(pianoCanvas);
+bindInstrumentPointerEvents(drumCanvas);
+
+window.addEventListener("keydown", (e) => {
+  const key = e.key.toLowerCase();
+  if (currentInstrument === "drum") {
+    const drumMidi = DRUM_KEY_MAP[key];
+    if (drumMidi) {
+      if (key === " ") e.preventDefault();
+      if (!activeKeys.has(drumMidi)) {
+        activeKeys.add(drumMidi);
+        forceRender = true;
+        drumSynth.trigger(drumMidi, 105);
+        drumKitRenderer.triggerHit(drumMidi);
+        handleNoteStrike(drumMidi);
+      }
+    }
+    return;
+  }
+  const midi = KEYBOARD_MAP[key];
+  if (midi && !activeKeys.has(midi)) {
+    activeKeys.add(midi);
+    forceRender = true;
+    pianoSynth.noteOn(midi, 96);
+    handleNoteStrike(midi);
+  }
+});
+
+window.addEventListener("keyup", (e) => {
+  const key = e.key.toLowerCase();
+  const midi = currentInstrument === "drum" ? DRUM_KEY_MAP[key] : KEYBOARD_MAP[key];
+  if (midi) {
+    activeKeys.delete(midi);
+    if (currentInstrument === "piano") pianoSynth.noteOff(midi);
+    forceRender = true;
+  }
+});
+
+function handleNoteStrike(midi: number) {
+  // Capture struck note's hand BEFORE engine.onNoteInput advances currentNoteIndex
+  engine.fillCurrentTargetNotes(reusableTargets);
+  let struckHand: import("./song/types").Hand = "right";
+  for (let i = 0; i < reusableTargets.length; i++) {
+    if (reusableTargets[i].midiNumber === midi) {
+      struckHand = reusableTargets[i].hand || "right";
+      break;
+    }
+  }
+
+  const hit = engine.onNoteInput(midi);
+  if (hit) {
+    const hitLabel =
+      currentInstrument === "drum"
+        ? getDrumLaneByMidi(midi)?.label ?? midiToNoteName(midi)
+        : midiToNoteName(midi);
+    showToast(`Hit: ${hitLabel}! (${hit.rating.toUpperCase()} +${hit.points})`);
+
+    // Spawn hit sparks on key hit
+    if (currentInstrument !== "drum" && cachedLayout) {
+      if (glWaterfall.isSupported()) {
+        const cx = glWaterfall.getLaneCenter(midi, cachedLayout);
+        if (cx !== null) {
+          glWaterfall.spawnHitSparks(cx, canvas.clientHeight, struckHand, currentTheme);
+        }
+      } else {
+        const pos = cachedLayout.keyMap.get(midi);
+        if (pos) {
+          waterfallRenderer.spawnHitSparks(pos.x + pos.width / 2, canvas.clientHeight, struckHand, currentTheme);
+        }
+      }
+    }
+  }
+}
+
+function showToast(msg: string) {
+  statusToast.textContent = msg;
+}
+
+function stopDemo() {
+  if (!isDemoPlaying) return;
+  isDemoPlaying = false;
+  pianoSynth.stopAll();
+  if (btnDemo) {
+    btnDemo.textContent = "Listen";
+    btnDemo.classList.remove("is-playing");
+  }
+}
+
+function cancelCountdown() {
+  for (const id of countdownTimers) {
+    window.clearTimeout(id);
+  }
+  countdownTimers = [];
+  isCountingDown = false;
+  countdownOverlay.classList.remove("visible");
+  countdownPill.classList.remove("pop");
+}
+
+function showCountdownStep(text: string, sub: string, isPlayWord: boolean) {
+  countdownNum.textContent = text;
+  countdownNum.classList.toggle("is-play", isPlayWord);
+  countdownSub.textContent = sub;
+  countdownOverlay.classList.add("visible");
+  countdownPill.classList.add("pop");
+  const reducedMotion =
+    typeof window !== "undefined" &&
+    window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  if (!reducedMotion && typeof countdownPill.animate === "function") {
+    countdownPill.animate(
+      [{ transform: "scale(0.92)" }, { transform: "scale(1)" }],
+      { duration: 180, easing: "cubic-bezier(0.23, 1, 0.32, 1)", fill: "forwards" }
+    );
+  }
+}
+
+function closeEndOverlay() {
+  endOverlay.classList.remove("open");
+}
+
+function openEndOverlay(totalNotes: number) {
+  endSongName.textContent = `${currentSong.title}${currentSong.artist ? ` — ${currentSong.artist}` : ""}`;
+  endScore.textContent = engine.getScore().toString();
+  endCombo.textContent = engine.getMaxCombo().toString();
+  endHits.textContent = `${engine.getHitCount()} / ${totalNotes}`;
+  endOverlay.classList.add("open");
+}
+
+async function beginPlayback(withCountdown: boolean) {
+  cancelCountdown();
+  closeEndOverlay();
+  hasShownEndOverlay = false;
+
+  if (!withCountdown) {
+    isPlaying = true;
+    btnTogglePlay.textContent = "Pause";
+    btnTogglePlay.classList.add("is-playing");
+    await setupInputProvider();
+    engine.start();
+    lastTimestamp = 0;
+    return;
+  }
+
+  isCountingDown = true;
+  btnTogglePlay.textContent = "Cancel";
+  btnTogglePlay.classList.add("is-playing");
+  await setupInputProvider();
+  if (!isCountingDown) return;
+
+  const beatMs = 580;
+  showCountdownStep("3", "Get Ready", false);
+  countdownTimers.push(
+    window.setTimeout(() => showCountdownStep("2", "Hands Ready", false), beatMs),
+    window.setTimeout(() => showCountdownStep("1", "Almost", false), beatMs * 2),
+    window.setTimeout(() => {
+      isCountingDown = false;
+      isPlaying = true;
+      btnTogglePlay.textContent = "Pause";
+      btnTogglePlay.classList.add("is-playing");
+      engine.start();
+      lastTimestamp = 0;
+      showCountdownStep("Play", currentSong.title, true);
+      countdownTimers.push(
+        window.setTimeout(() => {
+          countdownOverlay.classList.remove("visible");
+          countdownPill.classList.remove("pop");
+        }, 380)
+      );
+    }, beatMs * 3)
+  );
+}
+
+// Input Provider routing
+async function setupInputProvider() {
+  activeProvider.stop();
+
+  const type = selectInput.value;
+  if (type === "mic") {
+    activeProvider = micProvider;
+    showToast("Listening to microphone...");
+  } else if (type === "midi") {
+    activeProvider = midiProvider;
+    showToast("Listening to USB/Bluetooth MIDI...");
+  } else {
+    activeProvider = mockProvider;
+    showToast("Using Computer Keyboard (A, S, D, F, G, H, J, K)...");
+  }
+
+  try {
+    await activeProvider.start((event) => {
+      const midi = currentInstrument === "drum" ? normalizeDrumMidi(event.midiNumber) : event.midiNumber;
+      if (event.type === "noteOn") {
+        activeKeys.add(midi);
+        forceRender = true;
+        if (currentInstrument === "drum") {
+          drumSynth.trigger(midi, event.velocity ?? 100);
+          drumKitRenderer.triggerHit(midi);
+        }
+        handleNoteStrike(midi);
+      } else {
+        activeKeys.delete(midi);
+        forceRender = true;
+      }
+    });
+  } catch (err) {
+    console.warn("Input provider init warning:", err);
+    showToast(`Input notice: ${(err as Error).message}`);
+  }
+}
+
+function updateStageVisibility() {
+  const isDrum = currentInstrument === "drum";
+  if (viewMode === "both") {
+    staffContainer.style.display = "block";
+    staffContainer.classList.remove("full-stage");
+    canvas.style.display = isDrum ? "none" : "block";
+    drumCanvas.style.display = isDrum ? "block" : "none";
+    pianoCanvas.style.display = isDrum ? "none" : "block";
+  } else if (viewMode === "waterfall") {
+    staffContainer.style.display = "none";
+    staffContainer.classList.remove("full-stage");
+    canvas.style.display = isDrum ? "none" : "block";
+    drumCanvas.style.display = isDrum ? "block" : "none";
+    pianoCanvas.style.display = isDrum ? "none" : "block";
+  } else {
+    staffContainer.style.display = "block";
+    staffContainer.classList.add("full-stage");
+    canvas.style.display = "none";
+    drumCanvas.style.display = "none";
+    pianoCanvas.style.display = isDrum ? "none" : "block";
+  }
+  forceRender = true;
+}
+
+// UI Event Handlers
+function switchInstrument(inst: "piano" | "drum") {
+  currentInstrument = inst;
+  stopDemo();
+  cancelCountdown();
+  closeEndOverlay();
+  hasShownEndOverlay = false;
+  isPlaying = false;
+  activeProvider.stop();
+  engine.pause();
+  activeKeys.clear();
+  btnTogglePlay.textContent = "Start";
+  btnTogglePlay.classList.remove("is-playing");
+
+  if (hudTitle) {
+    hudTitle.textContent = inst === "drum" ? "Drum Hero" : "Piano Hero";
+  }
+  if (rowHand) {
+    rowHand.style.display = inst === "drum" ? "none" : "flex";
+  }
+  if (rowFingering) {
+    rowFingering.style.display = inst === "drum" ? "none" : "flex";
+  }
+  if (inst === "drum" && selectInput.value === "mic") {
+    selectInput.value = "keyboard";
+  }
+
+  engine.setHandMode(inst === "drum" ? "both" : (selectHand.value as HandPracticeMode));
+  songs = getSongsForInstrument(inst);
+  populateSongSelector();
+  currentSong = createPlayableSong(songs[0]);
+  engine.setSong(currentSong);
+  updateSongMidiRange();
+  updateStageVisibility();
+  lastPianoHash = -1;
+  showToast(
+    inst === "drum"
+      ? "Drum Mode: Tap drums, press A S D SPACE J K L, or connect E-Drum MIDI!"
+      : "Piano Mode: Ready!"
+  );
+}
+
+selectInstrument.addEventListener("change", () => {
+  switchInstrument(selectInstrument.value as "piano" | "drum");
+});
+
+selectSong.addEventListener("change", () => {
+  stopDemo();
+  const idx = parseInt(selectSong.value, 10);
+  currentSong = createPlayableSong(songs[idx]);
+  engine.setSong(currentSong);
+  updateSongMidiRange();
+  showToast(`Loaded song: ${currentSong.title}`);
+});
+
+selectMode.addEventListener("change", () => {
+  engine.setMode(selectMode.value as "wait" | "rhythm");
+  showToast(`Mode switched to: ${selectMode.value.toUpperCase()}`);
+});
+
+selectHand.addEventListener("change", () => {
+  engine.setHandMode(selectHand.value as HandPracticeMode);
+  updateSongMidiRange();
+  showToast(`Hand practice: ${selectHand.options[selectHand.selectedIndex].text}`);
+});
+
+if (selectFingering) {
+  selectFingering.addEventListener("change", () => {
+    currentFingeringStyle = selectFingering.value as FingeringStyle;
+    try {
+      localStorage.setItem(FINGERING_STORAGE_KEY, currentFingeringStyle);
+    } catch {
+      // ignore
+    }
+    const idx = parseInt(selectSong.value, 10) || 0;
+    const prevTime = engine.getCurrentTime();
+    currentSong = createPlayableSong(songs[idx]);
+    engine.setSong(currentSong);
+    if (prevTime > 0) engine.seekTo(prevTime);
+    pianoRenderer.resetHandAnimation();
+    persistentHandGuides.left = null;
+    persistentHandGuides.right = null;
+    lastPianoHash = -1;
+    forceRender = true;
+    showToast(`Fingering: ${selectFingering.options[selectFingering.selectedIndex].text}`);
+  });
+}
+
+selectView.addEventListener("change", () => {
+  viewMode = selectView.value as ViewMode;
+  updateStageVisibility();
+  showToast(`View: ${selectView.options[selectView.selectedIndex].text.replace("View: ", "")}`);
+});
+
+selectTheme.addEventListener("change", () => {
+  const id = selectTheme.value as ThemeId;
+  applyTheme(id);
+  saveThemeId(currentTheme.id);
+  showToast(currentTheme.label);
+});
+
+if (btnSettings && settingsPopover) {
+  const setPopoverOpen = (open: boolean) => {
+    settingsPopover.classList.toggle("open", open);
+    btnSettings.setAttribute("aria-expanded", String(open));
+  };
+
+  btnSettings.addEventListener("click", (e) => {
+    e.stopPropagation();
+    setPopoverOpen(!settingsPopover.classList.contains("open"));
+  });
+
+  document.addEventListener("pointerdown", (e) => {
+    if (!settingsPopover.classList.contains("open")) return;
+    const target = e.target as Node;
+    if (!settingsPopover.contains(target) && !btnSettings.contains(target)) {
+      setPopoverOpen(false);
+    }
+  });
+
+  window.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && settingsPopover.classList.contains("open")) {
+      setPopoverOpen(false);
+    }
+  });
+}
+
+btnEndClose.addEventListener("click", () => {
+  closeEndOverlay();
+});
+
+btnEndReplay.addEventListener("click", () => {
+  engine.reset();
+  activeKeys.clear();
+  forceRender = true;
+  void beginPlayback(true);
+});
+
+window.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && endOverlay.classList.contains("open")) {
+    closeEndOverlay();
+  }
+});
+
+selectInput.addEventListener("change", () => {
+  if (isPlaying) {
+    setupInputProvider();
+  }
+});
+
+btnUpload.addEventListener("click", () => {
+  fileInput.click();
+});
+
+async function importScoreFile(file: File) {
+  const lowerName = file.name.toLowerCase();
+  let parsed;
+  if (lowerName.endsWith(".musicxml") || lowerName.endsWith(".xml")) {
+    const text = await file.text();
+    parsed = parseMusicXml(text, file.name);
+  } else if (lowerName.endsWith(".mid") || lowerName.endsWith(".midi")) {
+    const buffer = await file.arrayBuffer();
+    parsed = parseMidiFile(buffer, file.name);
+  } else {
+    throw new Error("Unsupported file format. Please use .mid, .midi, .musicxml, or .xml");
+  }
+
+  const hasDrumTrack = parsed.tracks.some((t) => t.isDrum);
+  const hasPianoTrack = parsed.tracks.some((t) => !t.isDrum && t.notes.length > 0);
+  const imported = hasPianoTrack ? partitionSongHands(parsed) : parsed;
+  if (hasDrumTrack && !hasPianoTrack) {
+    imported.instrument = "drum";
+  }
+
+  saveCustomSong(imported);
+  customSongs.push(imported);
+
+  if (imported.instrument === "drum" && currentInstrument !== "drum") {
+    selectInstrument.value = "drum";
+    switchInstrument("drum");
+  }
+
+  songs = getSongsForInstrument(currentInstrument);
+  if (!songs.includes(imported)) {
+    songs.push(imported);
+  }
+  populateSongSelector();
+  selectSong.value = songs.indexOf(imported).toString();
+  currentSong = createPlayableSong(imported);
+  engine.setSong(currentSong);
+  updateSongMidiRange();
+  return imported;
+}
+
+fileInput.addEventListener("change", async () => {
+  if (fileInput.files && fileInput.files.length > 0) {
+    for (let i = 0; i < fileInput.files.length; i++) {
+      const file = fileInput.files[i];
+      try {
+        const imported = await importScoreFile(file);
+        showToast(`Uploaded & saved: ${imported.title}`);
+      } catch (err) {
+        showToast("Error reading file: " + (err as Error).message);
+      }
+    }
+    fileInput.value = "";
+  }
+});
+
+btnTogglePlay.addEventListener("click", async () => {
+  stopDemo();
+  if (isCountingDown) {
+    cancelCountdown();
+    activeProvider.stop();
+    btnTogglePlay.textContent = "Start";
+    btnTogglePlay.classList.remove("is-playing");
+    return;
+  }
+
+  if (!isPlaying) {
+    const isFreshStart = engine.getCurrentTime() <= 0.05;
+    if (hasShownEndOverlay && engine.getCurrentTime() >= cachedSongDuration) {
+      engine.reset();
+      activeKeys.clear();
+      forceRender = true;
+      await beginPlayback(true);
+    } else {
+      await beginPlayback(isFreshStart);
+    }
+  } else {
+    isPlaying = false;
+    btnTogglePlay.textContent = "Resume";
+    btnTogglePlay.classList.remove("is-playing");
+    activeProvider.stop();
+    engine.pause();
+  }
+});
+
+if (btnDemo) {
+  btnDemo.addEventListener("click", () => {
+    if (isDemoPlaying) {
+      stopDemo();
+      showToast("Demo paused.");
+      return;
+    }
+    cancelCountdown();
+    closeEndOverlay();
+    hasShownEndOverlay = false;
+    isPlaying = false;
+    activeProvider.stop();
+    engine.pause();
+    btnTogglePlay.textContent = "Start";
+    btnTogglePlay.classList.remove("is-playing");
+
+    if (engine.getCurrentTime() >= cachedSongDuration) {
+      engine.reset();
+      syncTimelineUI(0);
+    }
+    demoPrevTime = engine.getCurrentTime() - 0.001;
+    isDemoPlaying = true;
+    lastTimestamp = 0;
+    btnDemo.textContent = "Stop";
+    btnDemo.classList.add("is-playing");
+    forceRender = true;
+    showToast(`Listening: ${currentSong.title}`);
+  });
+}
+
+btnRestart.addEventListener("click", () => {
+  stopDemo();
+  cancelCountdown();
+  closeEndOverlay();
+  hasShownEndOverlay = false;
+  isPlaying = false;
+  activeProvider.stop();
+  engine.pause();
+  engine.reset();
+  activeKeys.clear();
+  persistentHandGuides.left = null;
+  persistentHandGuides.right = null;
+  syncTimelineUI(0);
+  btnTogglePlay.textContent = "Start";
+  btnTogglePlay.classList.remove("is-playing");
+  forceRender = true;
+  showToast("Game restarted.");
+});
+
+timelineSlider.addEventListener("input", () => {
+  isScrubbing = true;
+  cancelCountdown();
+  closeEndOverlay();
+  hasShownEndOverlay = false;
+  const targetTime = parseFloat(timelineSlider.value) || 0;
+  demoPrevTime = targetTime - 0.001;
+  pianoSynth.stopAll();
+  engine.seekTo(targetTime);
+  persistentHandGuides.left = null;
+  persistentHandGuides.right = null;
+  syncTimelineUI(targetTime);
+  forceRender = true;
+});
+
+timelineSlider.addEventListener("change", () => {
+  isScrubbing = false;
+});
+
+timelineSlider.addEventListener("pointerup", () => {
+  isScrubbing = false;
+});
+
+// Drag and drop MIDI files
+window.addEventListener("dragover", (e) => {
+  e.preventDefault();
+  dropzone.style.display = "flex";
+});
+
+window.addEventListener("dragleave", (e) => {
+  if (e.relatedTarget === null) dropzone.style.display = "none";
+});
+
+window.addEventListener("drop", async (e) => {
+  e.preventDefault();
+  dropzone.style.display = "none";
+
+  if (e.dataTransfer && e.dataTransfer.files.length > 0) {
+    const file = e.dataTransfer.files[0];
+    try {
+      const imported = await importScoreFile(file);
+      showToast(`Imported & saved: ${imported.title}`);
+    } catch (err) {
+      showToast("Error parsing file: " + (err as Error).message);
+    }
+  }
+});
+
+// Main Animation & Render Loop (60/120 FPS)
+function gameLoop(now: number) {
+  const deltaTime = lastTimestamp === 0 ? 0 : Math.min(0.05, Math.max(0, (now - lastTimestamp) / 1000));
+  lastTimestamp = now;
+
+  // Update game state before deciding whether a visual redraw is needed
+  const useWebGL = glWaterfall.isSupported();
+  if (isPlaying) {
+    engine.update(deltaTime);
+  } else if (isDemoPlaying) {
+    const nextDemoTime = engine.getCurrentTime() + deltaTime;
+    const demoNotes = engine.getNotes();
+    collectNotesInWindow(demoNotes, demoPrevTime, nextDemoTime, reusableDemoNotes);
+    for (let i = 0; i < reusableDemoNotes.length; i++) {
+      const n = reusableDemoNotes[i];
+      if (currentInstrument === "drum") {
+        drumSynth.trigger(n.midiNumber, n.velocity ?? 100);
+        drumKitRenderer.triggerHit(n.midiNumber);
+      } else {
+        pianoSynth.playNote(n.midiNumber, n.duration, n.velocity ?? 92);
+      }
+    }
+    demoPrevTime = nextDemoTime;
+    engine.seekTo(nextDemoTime);
+    if (nextDemoTime >= cachedSongDuration) {
+      stopDemo();
+      showToast("Demo finished. Click Start to play!");
+    }
+  }
+  if (useWebGL) {
+    glWaterfall.updateParticles(deltaTime);
+  } else {
+    waterfallRenderer.updateParticles(deltaTime);
+  }
+
+  // Resize canvases to match display size
+  const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+  const width = canvas.clientWidth;
+  const height = canvas.clientHeight;
+  const targetWidth = Math.round(width * dpr);
+  const targetHeight = Math.round(height * dpr);
+
+  const pianoWidth = pianoCanvas.clientWidth;
+  const pianoHeight = pianoCanvas.clientHeight;
+  const targetPianoWidth = Math.round(pianoWidth * dpr);
+  const targetPianoHeight = Math.round(pianoHeight * dpr);
+
+  const drumWidth = drumCanvas.clientWidth;
+  const drumHeight = drumCanvas.clientHeight;
+  const targetDrumWidth = Math.round(drumWidth * dpr);
+  const targetDrumHeight = Math.round(drumHeight * dpr);
+
+  const staffWidth = staffCanvas.clientWidth;
+  const staffHeight = staffCanvas.clientHeight;
+  const targetStaffWidth = Math.round(staffWidth * dpr);
+  const targetStaffHeight = Math.round(staffHeight * dpr);
+
+  const needsResize =
+    (currentInstrument === "piano" && viewMode !== "staff" && (canvas.width !== targetWidth || canvas.height !== targetHeight)) ||
+    (currentInstrument === "drum" && viewMode !== "staff" && (drumCanvas.width !== targetDrumWidth || drumCanvas.height !== targetDrumHeight)) ||
+    (currentInstrument === "piano" && (pianoCanvas.width !== targetPianoWidth || pianoCanvas.height !== targetPianoHeight)) ||
+    (viewMode !== "waterfall" &&
+      (staffCanvas.width !== targetStaffWidth || staffCanvas.height !== targetStaffHeight));
+
+  const curTime = engine.getCurrentTime();
+  const hasParticles =
+    (useWebGL ? glWaterfall.hasActiveParticles() : waterfallRenderer.hasActiveParticles()) ||
+    drumKitRenderer.hasActiveAnimations() ||
+    pianoRenderer.hasActiveAnimations();
+  if (
+    !forceRender &&
+    !needsResize &&
+    curTime === lastRenderedTime &&
+    activeKeys.size === lastRenderedActiveKeyCount &&
+    !hasParticles
+  ) {
+    requestAnimationFrame(gameLoop);
+    return;
+  }
+  forceRender = false;
+  lastRenderedTime = curTime;
+  lastRenderedActiveKeyCount = activeKeys.size;
+
+  if (canvas.width !== targetWidth || canvas.height !== targetHeight) {
+    canvas.width = targetWidth;
+    canvas.height = targetHeight;
+  }
+
+  const songNotes = engine.getNotes();
+  const minMidi = cachedMinMidi;
+  const maxMidi = cachedMaxMidi;
+
+  // Memoize key layout calculation (use pianoWidth so layout works even when waterfall canvas is hidden in pure staff mode)
+  const layoutKey = `${minMidi}-${maxMidi}-${pianoWidth}-${pianoHeight}`;
+  if (!cachedLayout || cachedLayoutKey !== layoutKey) {
+    cachedLayout = calculateKeyPositions(minMidi, maxMidi, pianoWidth, pianoHeight);
+    cachedLayoutKey = layoutKey;
+  }
+  const layout = cachedLayout;
+
+  // Update expected note for guided pitch detector (zero-allocation)
+  engine.fillCurrentTargetNotes(reusableTargets);
+  reusableTargetMidis.clear();
+  reusableHitTargetMidis.clear();
+  reusableTargetHands.clear();
+  reusableTargetFingers.clear();
+  reusableTargetAnchors.clear();
+  reusableExpectedMidis.length = 0;
+
+  for (let i = 0; i < reusableTargets.length; i++) {
+    const t = reusableTargets[i];
+    reusableTargetMidis.add(t.midiNumber);
+    reusableExpectedMidis.push(t.midiNumber);
+  }
+
+  // Highlight ALL notes currently crossing the hit line for their full MIDI duration
+  const maxDur = getCachedMaxDuration(songNotes);
+  const sustainStartIdx = findFirstNoteIndex(songNotes, Math.max(0, curTime - maxDur));
+  let activeRhNote: import("./song/types").SongNote | null = null;
+  let activeLhNote: import("./song/types").SongNote | null = null;
+  reusableRhFingers.length = 0;
+  reusableLhFingers.length = 0;
+  reusableRhFingerToMidi.clear();
+  reusableLhFingerToMidi.clear();
+
+  for (let i = sustainStartIdx; i < songNotes.length; i++) {
+    const n = songNotes[i];
+    if (n.startTime - 0.06 > curTime) break;
+    if (curTime <= n.startTime + n.duration) {
+      reusableHitTargetMidis.add(n.midiNumber);
+      const hand = n.hand || "right";
+      reusableTargetHands.set(n.midiNumber, hand);
+      if (n.finger) {
+        reusableTargetFingers.set(n.midiNumber, n.finger);
+      }
+      if (n.anchorMidi !== undefined) {
+        reusableTargetAnchors.set(n.midiNumber, n.anchorMidi);
+      }
+      if (hand === "left") {
+        activeLhNote = n;
+        if (n.finger) {
+          if (!reusableLhFingers.includes(n.finger)) reusableLhFingers.push(n.finger);
+          reusableLhFingerToMidi.set(n.finger, n.midiNumber);
+        }
+      } else {
+        activeRhNote = n;
+        if (n.finger) {
+          if (!reusableRhFingers.includes(n.finger)) reusableRhFingers.push(n.finger);
+          reusableRhFingerToMidi.set(n.finger, n.midiNumber);
+        }
+      }
+    }
+  }
+
+  // Keep 5-finger hand guide persistent and aligned to each hand's exact opening/upcoming notes
+  const handMode = engine.getHandMode();
+
+  if (handMode === "left" || currentFingeringStyle === "off") {
+    persistentHandGuides.right = null;
+  } else if (activeRhNote) {
+    persistentHandGuides.right = {
+      anchorMidi: activeRhNote.anchorMidi ?? activeRhNote.midiNumber,
+      activeMidi: activeRhNote.midiNumber,
+      activeFinger: activeRhNote.finger ?? 1,
+      activeFingers: reusableRhFingers,
+      fingerToMidi: reusableRhFingerToMidi,
+    };
+  } else if (persistentHandGuides.right) {
+    persistentHandGuides.right.activeMidi = null;
+    persistentHandGuides.right.activeFinger = 0;
+    persistentHandGuides.right.activeFingers = undefined;
+  } else {
+    const upcomingRh = getUpcomingHandGuide(songNotes, "right", curTime);
+    if (upcomingRh) {
+      persistentHandGuides.right = {
+        anchorMidi: upcomingRh.anchorMidi,
+        activeMidi: null,
+        activeFinger: 0,
+        fingerToMidi: upcomingRh.fingerToMidi,
+      };
+    }
+  }
+
+  if (handMode === "right" || currentFingeringStyle === "off") {
+    persistentHandGuides.left = null;
+  } else if (activeLhNote) {
+    persistentHandGuides.left = {
+      anchorMidi: activeLhNote.anchorMidi ?? activeLhNote.midiNumber,
+      activeMidi: activeLhNote.midiNumber,
+      activeFinger: activeLhNote.finger ?? 5,
+      activeFingers: reusableLhFingers,
+      fingerToMidi: reusableLhFingerToMidi,
+    };
+  } else if (persistentHandGuides.left) {
+    persistentHandGuides.left.activeMidi = null;
+    persistentHandGuides.left.activeFinger = 0;
+    persistentHandGuides.left.activeFingers = undefined;
+  } else {
+    const upcomingLh = getUpcomingHandGuide(songNotes, "left", curTime);
+    if (upcomingLh) {
+      persistentHandGuides.left = {
+        anchorMidi: upcomingLh.anchorMidi,
+        activeMidi: null,
+        activeFinger: 0,
+        fingerToMidi: upcomingLh.fingerToMidi,
+      };
+    }
+  }
+
+  const fingerMask = (arr?: number[]) => {
+    if (!arr) return 0;
+    let m = 0;
+    for (let i = 0; i < arr.length; i++) m |= 1 << arr[i];
+    return m;
+  };
+
+  let pianoHash = layout.whiteKeys.length * 131 + Math.round(dpr * 100);
+  for (const m of activeKeys) {
+    pianoHash = (pianoHash * 31 + m + 1000) | 0;
+  }
+  for (const [midi, hand] of reusableTargetHands) {
+    const f = reusableTargetFingers.get(midi) ?? 0;
+    const a = reusableTargetAnchors.get(midi) ?? 0;
+    pianoHash = (pianoHash * 31 + midi + f * 17 + a * 3 + (hand === "left" ? 5000 : 2000)) | 0;
+  }
+  if (persistentHandGuides.right) {
+    pianoHash =
+      (pianoHash * 31 +
+        persistentHandGuides.right.anchorMidi * 7 +
+        (persistentHandGuides.right.activeMidi ?? 0) * 13 +
+        persistentHandGuides.right.activeFinger +
+        fingerMask(persistentHandGuides.right.activeFingers) * 41) |
+      0;
+  }
+  if (persistentHandGuides.left) {
+    pianoHash =
+      (pianoHash * 31 +
+        persistentHandGuides.left.anchorMidi * 11 +
+        (persistentHandGuides.left.activeMidi ?? 0) * 19 +
+        persistentHandGuides.left.activeFinger +
+        fingerMask(persistentHandGuides.left.activeFingers) * 43) |
+      0;
+  }
+
+  if (activeProvider.setExpectedNotes) {
+    activeProvider.setExpectedNotes(reusableExpectedMidis);
+  }
+
+  // Render Main Stage (Drum Kit + Approach Rings OR Piano Waterfall)
+  if (viewMode !== "staff") {
+    if (currentInstrument === "drum") {
+      if (drumCanvas.width !== targetDrumWidth || drumCanvas.height !== targetDrumHeight) {
+        drumCanvas.width = targetDrumWidth;
+        drumCanvas.height = targetDrumHeight;
+      }
+      const kitKey = `${drumWidth}x${drumHeight}`;
+      if (kitKey !== cachedDrumKitKey || cachedDrumPieces.length === 0) {
+        cachedDrumKitKey = kitKey;
+        cachedDrumPieces = calculateDrumKitLayout(drumWidth, drumHeight);
+      }
+      drumCtx.save();
+      drumCtx.scale(dpr, dpr);
+      drumKitRenderer.render(
+        drumCtx,
+        cachedDrumPieces,
+        songNotes,
+        curTime,
+        drumWidth,
+        drumHeight,
+        activeKeys,
+        reusableHitTargetMidis,
+        currentTheme
+      );
+      drumCtx.restore();
+    } else if (glWaterfall.isSupported()) {
+      glWaterfall.render(songNotes, curTime, layout, width, height, 180, reusableHitTargetMidis, currentTheme);
+    } else if (ctx) {
+      ctx.save();
+      ctx.scale(dpr, dpr);
+      ctx.fillStyle = currentTheme.stageBgHex;
+      ctx.fillRect(0, 0, width, height);
+      waterfallRenderer.render(
+        ctx,
+        songNotes,
+        curTime,
+        layout,
+        { pixelsPerSecond: 180, hitLineY: height },
+        reusableHitTargetMidis,
+        currentTheme
+      );
+      ctx.restore();
+    }
+  }
+
+  // Render Piano Keys ONLY in Piano mode
+  if (currentInstrument === "piano") {
+    if (pianoCanvas.width !== targetPianoWidth || pianoCanvas.height !== targetPianoHeight) {
+      pianoCanvas.width = targetPianoWidth;
+      pianoCanvas.height = targetPianoHeight;
+      lastPianoHash = -1;
+    }
+    if (pianoHash !== lastPianoHash || pianoRenderer.hasActiveAnimations()) {
+      lastPianoHash = pianoHash;
+      pianoCtx.save();
+      pianoCtx.scale(dpr, dpr);
+      pianoRenderer.render(
+        pianoCtx,
+        layout,
+        0,
+        activeKeys,
+        reusableTargetHands,
+        reusableTargetFingers,
+        reusableTargetAnchors,
+        persistentHandGuides,
+        currentTheme
+      );
+      pianoCtx.restore();
+    }
+  }
+
+  // Render Grand Staff or Percussion Staff when visible
+  if (viewMode !== "waterfall") {
+    if (staffCanvas.width !== targetStaffWidth || staffCanvas.height !== targetStaffHeight) {
+      staffCanvas.width = targetStaffWidth;
+      staffCanvas.height = targetStaffHeight;
+    }
+
+    staffCtx.save();
+    staffCtx.scale(dpr, dpr);
+    if (currentInstrument === "drum") {
+      drumStaffRenderer.render(
+        staffCtx,
+        songNotes,
+        curTime,
+        staffWidth,
+        staffHeight,
+        reusableTargetMidis,
+        currentSong.bpm || 120,
+        currentTheme
+      );
+    } else {
+      staffRenderer.render(
+        staffCtx,
+        songNotes,
+        curTime,
+        staffWidth,
+        staffHeight,
+        reusableTargetMidis,
+        currentSong.bpm || 120,
+        currentTheme
+      );
+    }
+    staffCtx.restore();
+  }
+
+  // Update HUD only when values change to avoid per-frame DOM invalidations
+  const scoreStr = engine.getScore().toString();
+  if (scoreStr !== lastHudScore) {
+    lastHudScore = scoreStr;
+    hudScore.textContent = scoreStr;
+  }
+  const comboStr = engine.getCombo().toString();
+  if (comboStr !== lastHudCombo) {
+    lastHudCombo = comboStr;
+    hudCombo.textContent = comboStr;
+  }
+  const timeStr = `${formatTime(Math.min(curTime, cachedSongDuration))} / ${formatTime(cachedSongDuration)}`;
+  if (timeStr !== lastHudTime) {
+    lastHudTime = timeStr;
+    hudTime.textContent = timeStr;
+  }
+  if (!isScrubbing && Math.abs(curTime - lastTimelineSynced) >= 0.08) {
+    lastTimelineSynced = curTime;
+    syncTimelineUI(curTime);
+  }
+  let targetStr = "Done!";
+  if (currentInstrument === "drum") {
+    if (reusableTargets.length > 0) {
+      const labels: string[] = [];
+      for (let i = 0; i < reusableTargets.length; i++) {
+        const lane = getDrumLaneByMidi(reusableTargets[i].midiNumber);
+        const txt = lane ? `${lane.label} (${lane.keyHint})` : midiToNoteName(reusableTargets[i].midiNumber);
+        if (!labels.includes(txt)) labels.push(txt);
+      }
+      targetStr = labels.join(" + ");
+    }
+  } else if (reusableTargets.length === 1) {
+    const t = reusableTargets[0];
+    const fStr = t.finger ? ` (${t.finger})` : "";
+    targetStr = `${t.hand === "left" ? "LH" : "RH"}: ${midiToNoteName(t.midiNumber)}${fStr}`;
+  } else if (reusableTargets.length > 1) {
+    const rh = reusableTargets.find((t) => t.hand === "right");
+    const lh = reusableTargets.find((t) => t.hand === "left");
+    const rhStr = rh ? `${midiToNoteName(rh.midiNumber)}${rh.finger ? `(${rh.finger})` : ""}` : "-";
+    const lhStr = lh ? `${midiToNoteName(lh.midiNumber)}${lh.finger ? `(${lh.finger})` : ""}` : "-";
+    targetStr = `RH: ${rhStr} | LH: ${lhStr}`;
+  }
+  if (targetStr !== lastHudTarget) {
+    lastHudTarget = targetStr;
+    hudTarget.textContent = targetStr;
+  }
+
+  if (
+    isPlaying &&
+    !hasShownEndOverlay &&
+    songNotes.length > 0 &&
+    curTime >= cachedSongDuration &&
+    reusableTargets.length === 0
+  ) {
+    hasShownEndOverlay = true;
+    isPlaying = false;
+    activeProvider.stop();
+    engine.pause();
+    btnTogglePlay.textContent = "Start";
+    btnTogglePlay.classList.remove("is-playing");
+    openEndOverlay(songNotes.length);
+  }
+
+  requestAnimationFrame(gameLoop);
+}
+
+requestAnimationFrame(gameLoop);

@@ -1,0 +1,150 @@
+import type { InputProvider, NoteEvent } from "./types";
+import { createPitchScratch, detectPitchFromBuffer, type PitchScratch } from "../audio/pitch";
+import type { PitchWorkerResponse } from "../audio/pitchWorker";
+import { AudioDetector } from "../audio/detector";
+import { midiToNoteName } from "../core/notes";
+
+export class MicrophoneInputProvider implements InputProvider {
+  public name = "Microphone (Acoustic Listening)";
+  private audioCtx: AudioContext | null = null;
+  private analyser: AnalyserNode | null = null;
+  private stream: MediaStream | null = null;
+  private timerId: ReturnType<typeof setInterval> | null = null;
+  private callback: ((event: NoteEvent) => void) | null = null;
+  private detector = new AudioDetector();
+  private expectedMidis: number[] = [];
+  private lastReportedMidi: number | null = null;
+  private lastReportedTime = 0;
+  private scratch: PitchScratch | null = null;
+  private buffer: Float32Array<ArrayBuffer> | null = null;
+  private worker: Worker | null = null;
+  private workerBusy = false;
+
+  public async isAvailable(): Promise<boolean> {
+    return typeof navigator !== "undefined" && !!navigator.mediaDevices && !!navigator.mediaDevices.getUserMedia;
+  }
+
+  public setExpectedNotes(targetMidis: number[]): void {
+    this.expectedMidis = targetMidis;
+  }
+
+  public async start(onNote: (event: NoteEvent) => void): Promise<void> {
+    this.callback = onNote;
+    const AudioContextClass = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    this.audioCtx = new AudioContextClass();
+
+    this.stream = await navigator.mediaDevices.getUserMedia({
+      audio: {
+        echoCancellation: false,
+        noiseSuppression: false,
+        autoGainControl: false,
+      },
+    });
+
+    const source = this.audioCtx.createMediaStreamSource(this.stream);
+    this.analyser = this.audioCtx.createAnalyser();
+    this.analyser.fftSize = 2048;
+    source.connect(this.analyser);
+
+    this.buffer = new Float32Array(this.analyser.fftSize);
+    this.scratch = createPitchScratch(this.analyser.fftSize);
+
+    // Offload O(N^2) pitch detection to a Web Worker so main render thread has ZERO audio jitter
+    if (typeof Worker !== "undefined") {
+      try {
+        this.worker = new Worker(new URL("../audio/pitchWorker.ts", import.meta.url), { type: "module" });
+        this.worker.onmessage = (e: MessageEvent<PitchWorkerResponse>) => {
+          this.workerBusy = false;
+          const { midiNumber, timestamp } = e.data;
+          if (midiNumber !== null) {
+            this.emitDetectedNote(midiNumber, timestamp);
+          }
+        };
+        this.worker.onerror = () => {
+          this.workerBusy = false;
+          this.worker?.terminate();
+          this.worker = null;
+        };
+      } catch {
+        this.worker = null;
+      }
+    }
+
+    // Run audio onset check at ~35 Hz (every 28ms)
+    this.timerId = setInterval(() => {
+      if (!this.analyser || !this.audioCtx || !this.buffer || !this.scratch) return;
+      this.analyser.getFloatTimeDomainData(this.buffer);
+
+      const isOnset = this.detector.isOnset(this.buffer);
+      // Skip pitch detection unless an acoustic onset occurred
+      if (!isOnset) return;
+
+      const now = Date.now();
+      const sampleRate = this.audioCtx.sampleRate;
+
+      // Offload to Web Worker when available
+      if (this.worker) {
+        if (this.workerBusy) return;
+        this.workerBusy = true;
+        const copy = new Float32Array(this.buffer);
+        this.worker.postMessage(
+          { buffer: copy, sampleRate, expectedMidis: this.expectedMidis, timestamp: now },
+          [copy.buffer]
+        );
+        return;
+      }
+
+      // Synchronous fallback if Worker is unavailable
+      const detectedMidi = detectPitchFromBuffer(this.buffer, sampleRate, this.scratch, this.expectedMidis);
+      if (detectedMidi !== null) {
+        this.emitDetectedNote(detectedMidi, now);
+      }
+    }, 28);
+  }
+
+  private emitDetectedNote(struckMidi: number, now: number): void {
+    if (struckMidi !== this.lastReportedMidi || now - this.lastReportedTime > 150) {
+      this.lastReportedMidi = struckMidi;
+      this.lastReportedTime = now;
+
+      this.callback?.({
+        note: midiToNoteName(struckMidi),
+        midiNumber: struckMidi,
+        velocity: 90,
+        type: "noteOn",
+        timestamp: now,
+      });
+
+      setTimeout(() => {
+        if (this.lastReportedMidi === struckMidi) {
+          this.callback?.({
+            note: midiToNoteName(struckMidi),
+            midiNumber: struckMidi,
+            velocity: 0,
+            type: "noteOff",
+            timestamp: Date.now(),
+          });
+        }
+      }, 250);
+    }
+  }
+
+  public stop(): void {
+    if (this.timerId) clearInterval(this.timerId);
+    if (this.worker) {
+      this.worker.terminate();
+      this.worker = null;
+    }
+    this.workerBusy = false;
+    if (this.stream) this.stream.getTracks().forEach((track) => track.stop());
+    if (this.audioCtx && this.audioCtx.state !== "closed") this.audioCtx.close();
+    this.timerId = null;
+    this.stream = null;
+    this.audioCtx = null;
+    this.analyser = null;
+    this.buffer = null;
+    this.scratch = null;
+    this.callback = null;
+    this.detector.reset();
+  }
+}

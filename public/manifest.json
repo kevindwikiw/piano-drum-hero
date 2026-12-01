@@ -1,0 +1,18 @@
+{
+  "name": "Piano Hero",
+  "short_name": "Piano Hero",
+  "description": "Learn and play real piano with acoustic pitch detection, USB MIDI, and Grand Staff.",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#08090e",
+  "theme_color": "#08090e",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

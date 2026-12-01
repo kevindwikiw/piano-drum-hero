@@ -1,0 +1,1063 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="concert">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" id="meta-theme-color" content="#1b1613">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Piano Hero">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" type="image/svg+xml" href="/icon.svg">
+  <link rel="apple-touch-icon" href="/icon.svg">
+  <title>Piano Hero — Acoustic Piano Studio</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+
+    :root,
+    [data-theme="concert"] {
+      --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+      --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+      --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", Roboto, sans-serif;
+      --font-brand: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia, serif;
+
+      --bg-base: #161311;
+      --stage-bg: #161311;
+      --staff-bg: #1d1815;
+      --staff-border: rgba(235, 214, 185, 0.10);
+      --staff-full-border: rgba(143, 36, 43, 0.65);
+
+      --hud-bg: #1e1915;
+      --hud-border: rgba(235, 214, 185, 0.10);
+      --hud-shadow: 0 4px 20px rgba(0, 0, 0, 0.42);
+
+      --text-primary: #f2ebe1;
+      --text-muted: #9e9080;
+      --brand-text: #ecdcc4;
+      --brand-accent: #d4a359;
+
+      --badge-bg: rgba(38, 31, 26, 0.85);
+      --badge-border: rgba(235, 214, 185, 0.08);
+      --badge-highlight-border: rgba(212, 163, 89, 0.32);
+      --stat-value: #e6dac8;
+      --stat-target: #e5b96e;
+
+      --ctrl-bg: #28211c;
+      --ctrl-hover-bg: #332a24;
+      --ctrl-border: rgba(235, 214, 185, 0.13);
+      --ctrl-hover-border: rgba(212, 163, 89, 0.42);
+      --ctrl-text: #f0e7db;
+      --focus-ring: rgba(212, 163, 89, 0.28);
+
+      --btn-primary-bg: linear-gradient(180deg, #cfa054 0%, #b58338 100%);
+      --btn-primary-text: #1c150e;
+      --btn-primary-border: rgba(255, 243, 219, 0.28);
+      --btn-primary-shadow: 0 2px 10px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 248, 232, 0.38);
+
+      --btn-playing-bg: #3b312a;
+      --btn-playing-text: #f2ebe1;
+      --btn-playing-border: rgba(235, 214, 185, 0.2);
+
+      --btn-subtle-bg: rgba(235, 214, 185, 0.05);
+      --btn-subtle-hover-bg: rgba(235, 214, 185, 0.11);
+      --btn-subtle-border: rgba(235, 214, 185, 0.10);
+      --btn-subtle-text: #cbbba6;
+
+      --toast-bg: rgba(34, 28, 24, 0.95);
+      --toast-border: rgba(212, 163, 89, 0.28);
+      --toast-text: #e6d6be;
+      --toast-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+
+      --dropzone-bg: rgba(22, 19, 17, 0.9);
+      --dropzone-accent: #d4a359;
+    }
+
+    [data-theme="manuscript"] {
+      --font-brand: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia, serif;
+
+      --bg-base: #e8dfd0;
+      --stage-bg: #eae2d3;
+      --staff-bg: #f5efe3;
+      --staff-border: rgba(52, 39, 25, 0.12);
+      --staff-full-border: rgba(138, 34, 41, 0.55);
+
+      --hud-bg: #efe7d8;
+      --hud-border: rgba(52, 39, 25, 0.12);
+      --hud-shadow: 0 2px 12px rgba(48, 36, 22, 0.08);
+
+      --text-primary: #261f19;
+      --text-muted: #786b5c;
+      --brand-text: #261f19;
+      --brand-accent: #8a2229;
+
+      --badge-bg: rgba(255, 252, 245, 0.72);
+      --badge-border: rgba(52, 39, 25, 0.10);
+      --badge-highlight-border: rgba(158, 59, 51, 0.30);
+      --stat-value: #2c241d;
+      --stat-target: #9e3b33;
+
+      --ctrl-bg: #faf6ee;
+      --ctrl-hover-bg: #ffffff;
+      --ctrl-border: rgba(52, 39, 25, 0.16);
+      --ctrl-hover-border: rgba(52, 39, 25, 0.34);
+      --ctrl-text: #261f19;
+      --focus-ring: rgba(158, 59, 51, 0.2);
+
+      --btn-primary-bg: linear-gradient(180deg, #382e26 0%, #261f19 100%);
+      --btn-primary-text: #faf6ee;
+      --btn-primary-border: rgba(255, 255, 255, 0.12);
+      --btn-primary-shadow: 0 2px 8px rgba(38, 31, 25, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+
+      --btn-playing-bg: #dfd5c3;
+      --btn-playing-text: #261f19;
+      --btn-playing-border: rgba(52, 39, 25, 0.22);
+
+      --btn-subtle-bg: rgba(52, 39, 25, 0.05);
+      --btn-subtle-hover-bg: rgba(52, 39, 25, 0.10);
+      --btn-subtle-border: rgba(52, 39, 25, 0.12);
+      --btn-subtle-text: #4a3f34;
+
+      --toast-bg: rgba(250, 246, 238, 0.96);
+      --toast-border: rgba(52, 39, 25, 0.16);
+      --toast-text: #2c241d;
+      --toast-shadow: 0 6px 20px rgba(45, 34, 22, 0.14);
+
+      --dropzone-bg: rgba(245, 239, 227, 0.92);
+      --dropzone-accent: #8a2229;
+    }
+
+    [data-theme="studio"] {
+      --font-brand: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", sans-serif;
+
+      --bg-base: #1b1d20;
+      --stage-bg: #1b1d20;
+      --staff-bg: #222529;
+      --staff-border: rgba(255, 255, 255, 0.08);
+      --staff-full-border: rgba(158, 66, 56, 0.6);
+
+      --hud-bg: #202327;
+      --hud-border: rgba(255, 255, 255, 0.08);
+      --hud-shadow: 0 4px 16px rgba(0, 0, 0, 0.32);
+
+      --text-primary: #eceef0;
+      --text-muted: #8b929a;
+      --brand-text: #eceef0;
+      --brand-accent: #d48756;
+
+      --badge-bg: #282c31;
+      --badge-border: rgba(255, 255, 255, 0.07);
+      --badge-highlight-border: rgba(212, 135, 86, 0.35);
+      --stat-value: #e4e7eb;
+      --stat-target: #e09b6d;
+
+      --ctrl-bg: #2a2e33;
+      --ctrl-hover-bg: #32373d;
+      --ctrl-border: rgba(255, 255, 255, 0.10);
+      --ctrl-hover-border: rgba(255, 255, 255, 0.24);
+      --ctrl-text: #eceef0;
+      --focus-ring: rgba(212, 135, 86, 0.28);
+
+      --btn-primary-bg: #d48756;
+      --btn-primary-text: #16181a;
+      --btn-primary-border: rgba(255, 255, 255, 0.16);
+      --btn-primary-shadow: 0 2px 8px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+
+      --btn-playing-bg: #363b42;
+      --btn-playing-text: #eceef0;
+      --btn-playing-border: rgba(255, 255, 255, 0.16);
+
+      --btn-subtle-bg: rgba(255, 255, 255, 0.04);
+      --btn-subtle-hover-bg: rgba(255, 255, 255, 0.09);
+      --btn-subtle-border: rgba(255, 255, 255, 0.09);
+      --btn-subtle-text: #c2c7ce;
+
+      --toast-bg: rgba(36, 40, 45, 0.96);
+      --toast-border: rgba(255, 255, 255, 0.12);
+      --toast-text: #eceef0;
+      --toast-shadow: 0 8px 24px rgba(0, 0, 0, 0.42);
+
+      --dropzone-bg: rgba(27, 29, 32, 0.9);
+      --dropzone-accent: #d48756;
+    }
+
+    [data-theme="neon"] {
+      --font-brand: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", sans-serif;
+
+      --bg-base: #08090e;
+      --stage-bg: #0c0e17;
+      --staff-bg: #101422;
+      --staff-border: rgba(255, 255, 255, 0.08);
+      --staff-full-border: rgba(255, 0, 127, 0.45);
+
+      --hud-bg: rgba(16, 20, 34, 0.95);
+      --hud-border: rgba(255, 255, 255, 0.08);
+      --hud-shadow: 0 4px 24px rgba(0, 0, 0, 0.45);
+
+      --text-primary: #f1f2f6;
+      --text-muted: #8395a7;
+      --brand-text: #00d2d3;
+      --brand-accent: #ff007f;
+
+      --badge-bg: rgba(24, 29, 46, 0.65);
+      --badge-border: rgba(255, 255, 255, 0.07);
+      --badge-highlight-border: rgba(0, 210, 211, 0.28);
+      --stat-value: #00d2d3;
+      --stat-target: #feca57;
+
+      --ctrl-bg: rgba(28, 34, 52, 0.85);
+      --ctrl-hover-bg: rgba(38, 47, 72, 0.95);
+      --ctrl-border: rgba(255, 255, 255, 0.10);
+      --ctrl-hover-border: rgba(0, 210, 211, 0.4);
+      --ctrl-text: #f1f2f6;
+      --focus-ring: rgba(0, 210, 211, 0.25);
+
+      --btn-primary-bg: linear-gradient(135deg, #ff007f 0%, #a55eea 100%);
+      --btn-primary-text: #ffffff;
+      --btn-primary-border: rgba(255, 255, 255, 0.2);
+      --btn-primary-shadow: 0 2px 14px rgba(255, 0, 127, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+
+      --btn-playing-bg: #3b4459;
+      --btn-playing-text: #f1f2f6;
+      --btn-playing-border: rgba(255, 255, 255, 0.16);
+
+      --btn-subtle-bg: rgba(255, 255, 255, 0.05);
+      --btn-subtle-hover-bg: rgba(255, 255, 255, 0.10);
+      --btn-subtle-border: rgba(255, 255, 255, 0.08);
+      --btn-subtle-text: #c8d6e5;
+
+      --toast-bg: rgba(18, 22, 36, 0.94);
+      --toast-border: rgba(0, 210, 211, 0.3);
+      --toast-text: #00d2d3;
+      --toast-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+
+      --dropzone-bg: rgba(8, 9, 14, 0.88);
+      --dropzone-accent: #00d2d3;
+    }
+
+    html {
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior: none;
+    }
+
+    body {
+      background: var(--bg-base);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      overflow: hidden;
+      height: 100vh;
+      height: 100dvh;
+      padding-top: env(safe-area-inset-top);
+      padding-left: env(safe-area-inset-left);
+      padding-right: env(safe-area-inset-right);
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Top HUD — Single-row calm studio bar */
+    #hud {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      padding: 8px 18px;
+      min-height: 54px;
+      background: var(--hud-bg);
+      border-bottom: 1px solid var(--hud-border);
+      box-shadow: var(--hud-shadow);
+      z-index: 30;
+      position: relative;
+    }
+
+    .hud-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      flex-shrink: 0;
+    }
+
+    .brand-mark {
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      background: var(--ctrl-bg);
+      border: 1px solid var(--ctrl-border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+
+    .brand-mark svg {
+      width: 15px;
+      height: 15px;
+      display: block;
+    }
+
+    .hud-title {
+      font-family: var(--font-brand);
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.2px;
+      color: var(--brand-text);
+      white-space: nowrap;
+    }
+
+    .hud-divider {
+      width: 1px;
+      height: 20px;
+      background: var(--hud-border);
+      flex-shrink: 0;
+    }
+
+    #select-song {
+      max-width: 230px;
+      text-overflow: ellipsis;
+    }
+
+    /* Unified Telemetry Strip (no boxy card clutter) */
+    .hud-stats {
+      display: flex;
+      align-items: center;
+      background: var(--badge-bg);
+      border: 1px solid var(--badge-border);
+      border-radius: 10px;
+      padding: 4px 4px;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+      flex-shrink: 0;
+    }
+
+    .stat-badge {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 2px 12px;
+      min-width: 58px;
+      position: relative;
+    }
+
+    .stat-badge + .stat-badge::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 4px;
+      bottom: 4px;
+      width: 1px;
+      background: var(--badge-border);
+    }
+
+    .stat-badge.highlight {
+      min-width: 124px;
+    }
+
+    .stat-label {
+      font-size: 9px;
+      font-weight: 600;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      letter-spacing: 0.65px;
+      white-space: nowrap;
+    }
+
+    .stat-value {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--stat-value);
+      font-feature-settings: "tnum";
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .stat-value.target {
+      color: var(--stat-target);
+    }
+
+    /* Right Action Cluster */
+    #controls {
+      display: flex;
+      gap: 7px;
+      align-items: center;
+      flex-shrink: 0;
+      position: relative;
+    }
+
+    .settings-wrap {
+      position: relative;
+    }
+
+    .settings-popover {
+      position: absolute;
+      top: calc(100% + 8px);
+      right: 0;
+      width: 296px;
+      padding: 14px;
+      border-radius: 12px;
+      background: var(--hud-bg);
+      border: 1px solid var(--ctrl-border);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+      z-index: 50;
+      transform-origin: top right;
+      opacity: 0;
+      transform: scale(0.95) translateY(-4px);
+      pointer-events: none;
+      transition:
+        opacity 170ms var(--ease-out),
+        transform 170ms var(--ease-out);
+    }
+
+    .settings-popover.open {
+      opacity: 1;
+      transform: scale(1) translateY(0);
+      pointer-events: auto;
+    }
+
+    .popover-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .popover-label {
+      font-size: 10px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: var(--text-muted);
+    }
+
+    .settings-popover select {
+      width: 100%;
+    }
+
+    select, button {
+      background: var(--ctrl-bg);
+      color: var(--ctrl-text);
+      border: 1px solid var(--ctrl-border);
+      padding: 7px 12px;
+      border-radius: 8px;
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      outline: none;
+      touch-action: manipulation;
+      -webkit-touch-callout: none;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 1px 3px rgba(0, 0, 0, 0.16);
+      transition:
+        transform 140ms var(--ease-out),
+        background-color 150ms ease,
+        border-color 150ms ease,
+        box-shadow 150ms ease,
+        filter 150ms ease;
+    }
+
+    @media (pointer: coarse) {
+      select, button {
+        font-size: 15px;
+        padding: 8px 13px;
+      }
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      select:hover, button:hover {
+        background: var(--ctrl-hover-bg);
+        border-color: var(--ctrl-hover-border);
+      }
+
+      button.primary:hover {
+        filter: brightness(1.05);
+      }
+
+      button.subtle:hover {
+        background: var(--btn-subtle-hover-bg);
+        color: var(--text-primary);
+      }
+    }
+
+    /* Tactile instant response on pointer-down/active (Emil Kowalski scale(0.97)) */
+    select:active, button:active {
+      transform: scale(0.97);
+      transition: transform 90ms var(--ease-out);
+    }
+
+    select:focus-visible, button:focus-visible {
+      border-color: var(--brand-accent);
+      box-shadow: 0 0 0 3px var(--focus-ring);
+    }
+
+    button.primary {
+      background: var(--btn-primary-bg);
+      border: 1px solid var(--btn-primary-border);
+      box-shadow: var(--btn-primary-shadow);
+      color: var(--btn-primary-text);
+      font-weight: 700;
+      min-width: 82px;
+      text-align: center;
+    }
+
+    button.primary.is-playing {
+      background: var(--btn-playing-bg);
+      color: var(--btn-playing-text);
+      border-color: var(--btn-playing-border);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+
+    button.primary:active {
+      transform: scale(0.97);
+    }
+
+    button.subtle {
+      background: var(--btn-subtle-bg);
+      border: 1px solid var(--btn-subtle-border);
+      color: var(--btn-subtle-text);
+    }
+
+    /* Drop Zone Banner */
+    #dropzone {
+      display: none;
+      position: absolute;
+      inset: 0;
+      background: var(--dropzone-bg);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 2px dashed var(--dropzone-accent);
+      z-index: 100;
+      justify-content: center;
+      align-items: center;
+      flex-direction: column;
+      gap: 10px;
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .dropzone-sub {
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--text-muted);
+    }
+
+    /* Sleek Timeline Scrubber Bar */
+    #timeline-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 4px 18px 5px;
+      background: var(--hud-bg);
+      border-bottom: 1px solid var(--hud-border);
+      z-index: 18;
+      flex-shrink: 0;
+    }
+
+    .timeline-time {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-muted);
+      font-feature-settings: "tnum";
+      font-variant-numeric: tabular-nums;
+      min-width: 36px;
+      white-space: nowrap;
+    }
+
+    .timeline-time.end {
+      text-align: right;
+    }
+
+    #timeline-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      flex: 1;
+      height: 4px;
+      border-radius: 9999px;
+      background: linear-gradient(
+        to right,
+        var(--brand-accent) 0%,
+        var(--brand-accent) var(--progress, 0%),
+        var(--ctrl-border) var(--progress, 0%),
+        var(--ctrl-border) 100%
+      );
+      outline: none;
+      cursor: pointer;
+      touch-action: none;
+    }
+
+    #timeline-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: var(--brand-text);
+      border: 2px solid var(--brand-accent);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+      cursor: pointer;
+      transition: transform 140ms var(--ease-out);
+    }
+
+    #timeline-slider::-moz-range-thumb {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: var(--brand-text);
+      border: 2px solid var(--brand-accent);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+      cursor: pointer;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      #timeline-slider:hover::-webkit-slider-thumb {
+        transform: scale(1.2);
+      }
+    }
+
+    #game-canvas {
+      flex: 1;
+      display: block;
+      width: 100%;
+      min-height: 0;
+      touch-action: none;
+    }
+
+    #drum-canvas {
+      flex: 1;
+      display: none;
+      width: 100%;
+      min-height: 0;
+      touch-action: none;
+      -webkit-touch-callout: none;
+    }
+
+    #piano-canvas {
+      display: block;
+      width: 100%;
+      height: 130px;
+      flex-shrink: 0;
+      touch-action: none;
+      -webkit-touch-callout: none;
+    }
+
+    #stage-container {
+      flex: 1;
+      position: relative;
+      width: 100%;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      background: var(--stage-bg);
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+
+    #staff-container {
+      width: 100%;
+      height: 115px;
+      position: relative;
+      background: var(--staff-bg);
+      border-bottom: 1px solid var(--staff-border);
+      flex-shrink: 0;
+    }
+
+    #staff-container.full-stage {
+      flex: 1;
+      height: auto;
+      min-height: 0;
+      border-bottom: 2px solid var(--staff-full-border);
+    }
+
+    #staff-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Subtle tactile status pill (isolated layout to avoid canvas reflow jitter) */
+    #status-toast {
+      position: absolute;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%) translateZ(0);
+      background: var(--toast-bg);
+      padding: 6px 16px;
+      min-width: 220px;
+      text-align: center;
+      border-radius: 9999px;
+      border: 1px solid var(--toast-border);
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--toast-text);
+      box-shadow: var(--toast-shadow);
+      pointer-events: none;
+      contain: layout style;
+      white-space: nowrap;
+      z-index: 15;
+    }
+
+    /* 3 · 2 · 1 · Play Countdown Overlay */
+    #countdown-overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      z-index: 35;
+      opacity: 0;
+      transition: opacity 160ms var(--ease-out);
+    }
+
+    #countdown-overlay.visible {
+      opacity: 1;
+    }
+
+    .countdown-pill {
+      width: 124px;
+      height: 124px;
+      padding: 0;
+      border-radius: 30px;
+      background: var(--toast-bg);
+      border: 1.5px solid var(--badge-highlight-border);
+      box-shadow: 0 20px 48px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      transform: scale(0.92);
+      transition: transform 180ms var(--ease-out), opacity 160ms var(--ease-out);
+    }
+
+    #countdown-overlay.visible .countdown-pill.pop {
+      transform: scale(1);
+    }
+
+    .countdown-num {
+      font-family: var(--font-brand);
+      font-size: 48px;
+      font-weight: 700;
+      line-height: 1;
+      color: var(--stat-target);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .countdown-num.is-play {
+      font-size: 30px;
+      letter-spacing: 0.4px;
+      color: var(--brand-text);
+    }
+
+    .countdown-sub {
+      font-size: 9.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.9px;
+      color: var(--text-muted);
+      max-width: 104px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* Song Complete ("Congrats") Modal */
+    #end-overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(12, 10, 8, 0.54);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      z-index: 40;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 200ms var(--ease-out);
+    }
+
+    #end-overlay.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .end-card {
+      width: min(380px, calc(100% - 32px));
+      padding: 24px 24px 20px;
+      border-radius: 16px;
+      background: var(--hud-bg);
+      border: 1px solid var(--ctrl-border);
+      box-shadow: 0 22px 54px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 14px;
+      transform-origin: center;
+      transform: scale(0.95);
+      transition: transform 220ms var(--ease-out);
+    }
+
+    #end-overlay.open .end-card {
+      transform: scale(1);
+    }
+
+    .end-kicker {
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1.1px;
+      color: var(--brand-accent);
+      background: var(--badge-bg);
+      border: 1px solid var(--badge-highlight-border);
+      padding: 4px 11px;
+      border-radius: 9999px;
+    }
+
+    .end-title {
+      font-family: var(--font-brand);
+      font-size: 26px;
+      font-weight: 700;
+      color: var(--brand-text);
+      line-height: 1.15;
+    }
+
+    .end-song {
+      font-size: 13px;
+      color: var(--text-muted);
+      margin-top: -6px;
+    }
+
+    .end-stats {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      background: var(--badge-bg);
+      border: 1px solid var(--badge-border);
+      border-radius: 11px;
+      padding: 10px 6px;
+    }
+
+    .end-stat {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      position: relative;
+    }
+
+    .end-stat + .end-stat::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 4px;
+      bottom: 4px;
+      width: 1px;
+      background: var(--badge-border);
+    }
+
+    .end-stat-val {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--stat-value);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .end-actions {
+      width: 100%;
+      display: flex;
+      gap: 8px;
+      margin-top: 4px;
+    }
+
+    .end-actions button {
+      flex: 1;
+      padding: 9px 14px;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      select, button, #timeline-slider::-webkit-slider-thumb {
+        transition: background-color 150ms ease, border-color 150ms ease, filter 150ms ease;
+      }
+      select:active, button:active, button.primary:active, #timeline-slider:hover::-webkit-slider-thumb {
+        transform: none;
+      }
+      .settings-popover, #countdown-overlay, .countdown-pill, #end-overlay, .end-card {
+        transition: opacity 180ms ease;
+      }
+      .settings-popover, .countdown-pill, .end-card {
+        transform: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="hud">
+    <div class="hud-left">
+      <div class="brand-group">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 18 18" fill="none">
+            <rect x="1.5" y="2.5" width="15" height="13" rx="2" fill="#faf6ee" stroke="currentColor" stroke-opacity="0.35"/>
+            <line x1="6.5" y1="2.5" x2="6.5" y2="15.5" stroke="#261f19" stroke-opacity="0.28"/>
+            <line x1="11.5" y1="2.5" x2="11.5" y2="15.5" stroke="#261f19" stroke-opacity="0.28"/>
+            <rect x="4.8" y="2.5" width="3.2" height="7.8" rx="0.7" fill="#231e1a"/>
+            <rect x="10.0" y="2.5" width="3.2" height="7.8" rx="0.7" fill="#231e1a"/>
+          </svg>
+        </div>
+        <div class="hud-title">Piano Hero</div>
+      </div>
+
+      <div class="hud-divider" aria-hidden="true"></div>
+      <select id="select-instrument" aria-label="Instrument">
+        <option value="piano">Piano</option>
+        <option value="drum">Drum</option>
+      </select>
+      <select id="select-song" aria-label="Song"></select>
+    </div>
+
+    <div class="hud-stats">
+      <div class="stat-badge">
+        <span class="stat-label">Score</span>
+        <span class="stat-value" id="hud-score">0</span>
+      </div>
+      <div class="stat-badge">
+        <span class="stat-label">Combo</span>
+        <span class="stat-value" id="hud-combo">0</span>
+      </div>
+      <div class="stat-badge">
+        <span class="stat-label">Time</span>
+        <span class="stat-value" id="hud-time">0:00 / 0:00</span>
+      </div>
+      <div class="stat-badge highlight">
+        <span class="stat-label">Target</span>
+        <span class="stat-value target" id="hud-target">-</span>
+      </div>
+    </div>
+
+    <div id="controls">
+      <button id="btn-upload" class="subtle">Import</button>
+      <input type="file" id="file-input" accept=".mid,.midi,.musicxml,.xml" multiple style="display:none" />
+
+      <div class="settings-wrap">
+        <button id="btn-settings" class="subtle" aria-expanded="false" aria-controls="settings-popover">Setup</button>
+        <div id="settings-popover" class="settings-popover" role="dialog" aria-label="Practice Setup">
+          <div class="popover-row">
+            <span class="popover-label">Mode</span>
+            <select id="select-mode">
+              <option value="wait">Wait Mode (Learning)</option>
+              <option value="rhythm">Rhythm Mode (Arcade)</option>
+            </select>
+          </div>
+          <div class="popover-row" id="row-hand">
+            <span class="popover-label">Hands</span>
+            <select id="select-hand">
+              <option value="both">Both Hands (RH + LH)</option>
+              <option value="right">Right Hand Only (Melody)</option>
+              <option value="left">Left Hand Only (Bass)</option>
+            </select>
+          </div>
+          <div class="popover-row" id="row-fingering">
+            <span class="popover-label">Fingering</span>
+            <select id="select-fingering">
+              <option value="standard">Standard (Parncutt Learning)</option>
+              <option value="anchored">Anchored (Minimal Shift)</option>
+              <option value="relaxed">Relaxed (Natural Shift)</option>
+              <option value="off">Off (Hide Hand Guide)</option>
+            </select>
+          </div>
+          <div class="popover-row">
+            <span class="popover-label">View</span>
+            <select id="select-view">
+              <option value="both">Waterfall + Staff</option>
+              <option value="waterfall">Waterfall Only</option>
+              <option value="staff">Pure Sheet Music</option>
+            </select>
+          </div>
+          <div class="popover-row">
+            <span class="popover-label">Input</span>
+            <select id="select-input">
+              <option value="mic">Microphone (Audio Listening)</option>
+              <option value="midi">USB / BT MIDI (Roland RP107)</option>
+              <option value="keyboard">Computer Keyboard (ASDF...)</option>
+            </select>
+          </div>
+          <div class="popover-row">
+            <span class="popover-label">Theme</span>
+            <select id="select-theme" aria-label="Visual Theme">
+              <option value="concert">Concert Hall</option>
+              <option value="manuscript">Ivory Manuscript</option>
+              <option value="studio">Nordic Studio</option>
+              <option value="neon">Midnight Neon</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <button id="btn-demo" class="subtle" style="min-width: 68px; text-align: center;">Listen</button>
+      <button id="btn-restart" class="subtle">Restart</button>
+      <button id="btn-toggle-play" class="primary">Start</button>
+    </div>
+  </div>
+
+  <div id="timeline-bar">
+    <span class="timeline-time" id="timeline-cur">0:00</span>
+    <input type="range" id="timeline-slider" min="0" max="16" step="0.05" value="0" aria-label="Song Timeline" />
+    <span class="timeline-time end" id="timeline-total">0:00</span>
+  </div>
+
+  <div id="stage-container">
+    <div id="staff-container">
+      <canvas id="staff-canvas"></canvas>
+    </div>
+    <canvas id="game-canvas"></canvas>
+    <canvas id="drum-canvas"></canvas>
+    <canvas id="piano-canvas"></canvas>
+    <div id="status-toast">Ready. Connect piano via mic or USB, then click Start!</div>
+
+    <div id="countdown-overlay" aria-live="polite">
+      <div class="countdown-pill" id="countdown-pill">
+        <span class="countdown-num" id="countdown-num">3</span>
+        <span class="countdown-sub" id="countdown-sub">Get Ready</span>
+      </div>
+    </div>
+
+    <div id="end-overlay" role="dialog" aria-modal="true" aria-labelledby="end-title">
+      <div class="end-card">
+        <span class="end-kicker">Piece Complete</span>
+        <h2 class="end-title" id="end-title">Bravo!</h2>
+        <p class="end-song" id="end-song-name">Ode to Joy</p>
+        <div class="end-stats">
+          <div class="end-stat">
+            <span class="stat-label">Score</span>
+            <span class="end-stat-val" id="end-score">0</span>
+          </div>
+          <div class="end-stat">
+            <span class="stat-label">Max Combo</span>
+            <span class="end-stat-val" id="end-combo">0</span>
+          </div>
+          <div class="end-stat">
+            <span class="stat-label">Notes Hit</span>
+            <span class="end-stat-val" id="end-hits">0 / 0</span>
+          </div>
+        </div>
+        <div class="end-actions">
+          <button id="btn-end-close" class="subtle">Close</button>
+          <button id="btn-end-replay" class="primary">Play Again</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="dropzone">
+    <div>Drop your .mid or .musicxml file here to play</div>
+    <div class="dropzone-sub">Supports MIDI and MusicXML (.musicxml / .xml) with auto hand splitting</div>
+  </div>
+</body>
+</html>
