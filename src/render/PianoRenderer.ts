@@ -184,6 +184,26 @@ export class PianoRenderer {
     left: null,
     right: null,
   };
+  private smoothedAnchorMidi: { left: number | null; right: number | null } = {
+    left: null,
+    right: null,
+  };
+
+  private smoothAnchor(hand: "left" | "right", targetMidi: number, dt: number): number {
+    const prev = this.smoothedAnchorMidi[hand];
+    if (prev === null) {
+      this.smoothedAnchorMidi[hand] = targetMidi;
+      return targetMidi;
+    }
+    // Deadband hysteresis: ignore micro-shifts (< 0.6 semitones) on rapid adjacent notes
+    if (Math.abs(targetMidi - prev) < 0.6) {
+      return Math.round(prev);
+    }
+    const alpha = 1 - Math.exp(-12 * Math.max(0.001, dt));
+    const next = prev + (targetMidi - prev) * alpha;
+    this.smoothedAnchorMidi[hand] = next;
+    return Math.round(next);
+  }
   private scratchTargetXs: number[] = [0, 0, 0, 0, 0, 0];
   private lastGuideTimeMs = 0;
   private handAnimating = false;
@@ -195,6 +215,8 @@ export class PianoRenderer {
   public resetHandAnimation(): void {
     this.smoothedFingerX.left = null;
     this.smoothedFingerX.right = null;
+    this.smoothedAnchorMidi.left = null;
+    this.smoothedAnchorMidi.right = null;
     this.handAnimating = false;
   }
 
@@ -444,38 +466,42 @@ export class PianoRenderer {
 
     if (persistentHands) {
       if (persistentHands.left) {
+        const anchorLeft = this.smoothAnchor("left", persistentHands.left.anchorMidi, guideDt);
         this.drawHandGuide(
           ctx,
           layout,
           pianoHeight,
           "left",
-          persistentHands.left.activeMidi ?? persistentHands.left.anchorMidi,
+          persistentHands.left.activeMidi ?? anchorLeft,
           persistentHands.left.activeMidi !== null ? persistentHands.left.activeFinger : 0,
           theme,
-          persistentHands.left.anchorMidi,
+          anchorLeft,
           persistentHands.left.activeFingers,
           persistentHands.left.fingerToMidi,
           guideDt
         );
       } else {
         this.smoothedFingerX.left = null;
+        this.smoothedAnchorMidi.left = null;
       }
       if (persistentHands.right) {
+        const anchorRight = this.smoothAnchor("right", persistentHands.right.anchorMidi, guideDt);
         this.drawHandGuide(
           ctx,
           layout,
           pianoHeight,
           "right",
-          persistentHands.right.activeMidi ?? persistentHands.right.anchorMidi,
+          persistentHands.right.activeMidi ?? anchorRight,
           persistentHands.right.activeMidi !== null ? persistentHands.right.activeFinger : 0,
           theme,
-          persistentHands.right.anchorMidi,
+          anchorRight,
           persistentHands.right.activeFingers,
           persistentHands.right.fingerToMidi,
           guideDt
         );
       } else {
         this.smoothedFingerX.right = null;
+        this.smoothedAnchorMidi.right = null;
       }
     } else if (targetFingers && targetFingers.size > 0) {
       let rhMidi: number | null = null;
