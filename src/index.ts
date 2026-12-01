@@ -50,6 +50,7 @@ const launcherOverlay = document.getElementById("launcher-overlay") as HTMLDivEl
 const btnOpenLauncher = document.getElementById("btn-open-launcher") as HTMLButtonElement;
 const btnCloseLauncher = document.getElementById("btn-close-launcher") as HTMLButtonElement;
 const launcherInstruments = document.getElementById("launcher-instruments") as HTMLDivElement;
+const launcherSearch = document.getElementById("launcher-search") as HTMLInputElement;
 const launcherTiers = document.getElementById("launcher-tiers") as HTMLDivElement;
 const launcherSongs = document.getElementById("launcher-songs") as HTMLDivElement;
 const rowHand = document.getElementById("row-hand") as HTMLElement | null;
@@ -720,14 +721,28 @@ selectInstrument.addEventListener("change", () => {
 });
 
 let activeLauncherTier = "tier-1";
+let launcherPageSize = 24;
+
+function updateSongButtonLabel() {
+  const idx = parseInt(selectSong.value, 10) || 0;
+  const s = songs[idx];
+  if (s && btnOpenLauncher) {
+    const lv = computeSongDifficultyRating(s);
+    btnOpenLauncher.textContent = `[Lv.${lv}] ${s.title} ▾`;
+  }
+}
 
 function renderLauncher() {
   launcherInstruments.querySelectorAll<HTMLButtonElement>(".inst-tab").forEach((btn) => {
     btn.classList.toggle("active", btn.dataset.inst === currentInstrument);
   });
 
+  const query = (launcherSearch?.value ?? "").trim().toLowerCase();
   const groups = new Map<string, { label: string; items: { song: import("./song/types").Song; idx: number }[] }>();
   songs.forEach((song, idx) => {
+    if (query && !song.title.toLowerCase().includes(query) && !song.artist.toLowerCase().includes(query)) {
+      return;
+    }
     const key = song.tier ? `tier-${song.tier}` : "custom";
     const label = song.tierLabel ?? (song.tier ? `Tier ${song.tier}` : "Custom & Community");
     let group = groups.get(key);
@@ -750,6 +765,7 @@ function renderLauncher() {
     tab.textContent = `${group.label} (${group.items.length})`;
     tab.addEventListener("click", () => {
       activeLauncherTier = key;
+      launcherPageSize = 24;
       renderLauncher();
     });
     launcherTiers.appendChild(tab);
@@ -757,8 +773,11 @@ function renderLauncher() {
 
   launcherSongs.innerHTML = "";
   const activeGroup = groups.get(activeLauncherTier);
+  const allItems = activeGroup?.items ?? [];
+  const visibleItems = allItems.slice(0, launcherPageSize);
   const currentIdx = parseInt(selectSong.value, 10);
-  for (const { song, idx } of activeGroup?.items ?? []) {
+
+  for (const { song, idx } of visibleItems) {
     const card = document.createElement("button");
     card.type = "button";
     card.className = `song-card${idx === currentIdx ? " active" : ""}`;
@@ -772,11 +791,31 @@ function renderLauncher() {
     card.addEventListener("click", () => {
       selectSong.value = idx.toString();
       selectSong.dispatchEvent(new Event("change"));
+      updateSongButtonLabel();
       launcherOverlay.classList.add("hidden");
     });
     launcherSongs.appendChild(card);
   }
+
+  if (allItems.length > visibleItems.length) {
+    const moreBtn = document.createElement("button");
+    moreBtn.type = "button";
+    moreBtn.className = "tier-tab";
+    moreBtn.style.gridColumn = "1 / -1";
+    moreBtn.textContent = `Show more (${allItems.length - visibleItems.length} remaining)`;
+    moreBtn.addEventListener("click", () => {
+      launcherPageSize += 24;
+      renderLauncher();
+    });
+    launcherSongs.appendChild(moreBtn);
+  }
+  updateSongButtonLabel();
 }
+
+launcherSearch?.addEventListener("input", () => {
+  launcherPageSize = 24;
+  renderLauncher();
+});
 
 launcherInstruments.addEventListener("click", (e) => {
   const btn = (e.target as HTMLElement).closest<HTMLButtonElement>(".inst-tab");

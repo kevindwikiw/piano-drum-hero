@@ -319,8 +319,30 @@
     }
 
     #select-song {
-      max-width: 230px;
+      display: none;
+    }
+
+    #btn-open-launcher {
+      max-width: 240px;
+      overflow: hidden;
       text-overflow: ellipsis;
+      white-space: nowrap;
+      text-align: left;
+    }
+
+    .launcher-search {
+      width: 100%;
+      padding: 9px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--badge-border);
+      background: var(--badge-bg);
+      color: var(--text-primary);
+      font-size: 13px;
+      outline: none;
+    }
+
+    .launcher-search:focus {
+      border-color: var(--accent);
     }
 
     /* Guitar Hero-style Song & Tier Launcher Overlay */
@@ -1161,7 +1183,7 @@
         <option value="drum">Drum</option>
       </select>
       <select id="select-song" aria-label="Song"></select>
-      <button type="button" id="btn-open-launcher" class="btn-secondary" title="Open Song &amp; Tier Library">Library</button>
+      <button type="button" id="btn-open-launcher" class="btn-secondary" title="Choose Song &amp; Tier">[Lv.1] Ode to Joy ▾</button>
     </div>
 
     <div class="hud-stats">
@@ -1268,6 +1290,7 @@
         <button type="button" class="inst-tab active" data-inst="piano">🎹 Piano</button>
         <button type="button" class="inst-tab" data-inst="drum">🥁 Drum</button>
       </div>
+      <input type="search" id="launcher-search" class="launcher-search" placeholder="Search title or artist..." aria-label="Search songs" />
       <div class="launcher-tiers" id="launcher-tiers"></div>
       <div class="launcher-songs" id="launcher-songs"></div>
     </div>
