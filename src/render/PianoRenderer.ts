@@ -416,6 +416,11 @@ export class PianoRenderer {
         if (isActive || target) {
           this.ensureGradients(ctx, pianoHeight, theme);
           this.drawWhiteKey(ctx, key, isActive, target, getHand(key.midi), theme);
+          if (isActive) {
+            // Subtle 3D keybed depress shadow so pressed keys visibly sink
+            ctx.fillStyle = "rgba(0, 0, 0, 0.22)";
+            ctx.fillRect(key.x + 1, 0, key.width - 2, 5);
+          }
           drewWhiteOverlay = true;
         }
       }
