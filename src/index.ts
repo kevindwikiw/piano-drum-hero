@@ -792,7 +792,7 @@ function renderLauncher() {
       selectSong.value = idx.toString();
       selectSong.dispatchEvent(new Event("change"));
       updateSongButtonLabel();
-      launcherOverlay.classList.add("hidden");
+      navigateTo("/play", { inst: currentInstrument, song: song.id });
     });
     launcherSongs.appendChild(card);
   }
@@ -812,6 +812,44 @@ function renderLauncher() {
   updateSongButtonLabel();
 }
 
+function navigateTo(route: "/stage" | "/play", params?: Record<string, string>) {
+  const qs = params ? `?${new URLSearchParams(params).toString()}` : "";
+  const target = `${route}${qs}`;
+  if (window.location.pathname + window.location.search !== target) {
+    window.history.pushState(null, "", target);
+  }
+  syncRouteFromLocation();
+}
+
+function syncRouteFromLocation() {
+  const path = window.location.pathname;
+  if (path === "/play") {
+    const sp = new URLSearchParams(window.location.search);
+    const inst = sp.get("inst");
+    if ((inst === "piano" || inst === "drum") && inst !== currentInstrument) {
+      selectInstrument.value = inst;
+      switchInstrument(inst);
+    }
+    const songId = sp.get("song");
+    if (songId) {
+      const idx = songs.findIndex((s) => s.id === songId);
+      if (idx >= 0 && selectSong.value !== idx.toString()) {
+        selectSong.value = idx.toString();
+        selectSong.dispatchEvent(new Event("change"));
+      }
+    }
+    launcherOverlay.classList.add("hidden");
+  } else {
+    if (path !== "/stage") {
+      window.history.replaceState(null, "", "/stage");
+    }
+    renderLauncher();
+    launcherOverlay.classList.remove("hidden");
+  }
+}
+
+window.addEventListener("popstate", syncRouteFromLocation);
+
 launcherSearch?.addEventListener("input", () => {
   launcherPageSize = 24;
   renderLauncher();
@@ -826,20 +864,20 @@ launcherInstruments.addEventListener("click", (e) => {
     selectInstrument.value = inst;
     switchInstrument(inst);
   }
-  activeLauncherTier = "tier-1";
   renderLauncher();
 });
 
 btnOpenLauncher.addEventListener("click", () => {
-  renderLauncher();
-  launcherOverlay.classList.remove("hidden");
+  navigateTo("/stage");
 });
 
 btnCloseLauncher.addEventListener("click", () => {
-  launcherOverlay.classList.add("hidden");
+  const idx = parseInt(selectSong.value, 10) || 0;
+  const s = songs[idx];
+  navigateTo("/play", { inst: currentInstrument, song: s?.id ?? "" });
 });
 
-renderLauncher();
+syncRouteFromLocation();
 
 selectSong.addEventListener("change", async () => {
   stopDemo();

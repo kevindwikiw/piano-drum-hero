@@ -345,7 +345,7 @@
       border-color: var(--accent);
     }
 
-    /* Guitar Hero-style Song & Tier Launcher Overlay */
+    /* Full-page /stage View (Folder-first -> Instrument -> Song) */
     #launcher-overlay {
       position: fixed;
       inset: 0;
@@ -354,9 +354,7 @@
       align-items: center;
       justify-content: center;
       padding: 20px;
-      background: rgba(8, 10, 14, 0.78);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
+      background: var(--bg-canvas, #0d1016);
     }
 
     #launcher-overlay.hidden {
@@ -364,12 +362,12 @@
     }
 
     .launcher-card {
-      width: min(760px, 100%);
-      max-height: min(86vh, 680px);
+      width: min(860px, 100%);
+      max-height: min(90vh, 740px);
       display: flex;
       flex-direction: column;
       gap: 14px;
-      padding: 20px 22px;
+      padding: 22px 24px;
       border-radius: 16px;
       background: var(--hud-bg);
       border: 1px solid var(--hud-border);
@@ -1276,22 +1274,22 @@
     <span class="timeline-time end" id="timeline-total">0:00</span>
   </div>
 
-  <!-- Guitar Hero-style Instrument & Tier Song Launcher -->
-  <div id="launcher-overlay" role="dialog" aria-modal="true" aria-label="Choose Instrument and Song">
+  <!-- Full-page /stage View: Folder-first -> Instrument -> Song -->
+  <div id="launcher-overlay" role="main" aria-label="Stage &amp; Folder Selection">
     <div class="launcher-card">
       <div class="launcher-header">
         <div>
           <div class="launcher-title">Choose Your Stage</div>
-          <div class="launcher-subtitle">Pick an instrument, folder tier, and song to play</div>
+          <div class="launcher-subtitle">Pick a music folder first, then choose Piano or Drum</div>
         </div>
-        <button type="button" id="btn-close-launcher" class="subtle" aria-label="Close Library">Close</button>
+        <button type="button" id="btn-close-launcher" class="subtle" aria-label="Go to Play">Back to Play →</button>
       </div>
+      <div class="launcher-tiers" id="launcher-tiers"></div>
       <div class="launcher-instruments" id="launcher-instruments">
         <button type="button" class="inst-tab active" data-inst="piano">🎹 Piano</button>
         <button type="button" class="inst-tab" data-inst="drum">🥁 Drum</button>
       </div>
       <input type="search" id="launcher-search" class="launcher-search" placeholder="Search title or artist..." aria-label="Search songs" />
-      <div class="launcher-tiers" id="launcher-tiers"></div>
       <div class="launcher-songs" id="launcher-songs"></div>
     </div>
   </div>
