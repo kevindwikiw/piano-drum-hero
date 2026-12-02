@@ -195,11 +195,11 @@ export class PianoRenderer {
       this.smoothedAnchorMidi[hand] = targetMidi;
       return targetMidi;
     }
-    // Deadband hysteresis: ignore micro-shifts (< 0.6 semitones) on rapid adjacent notes
-    if (Math.abs(targetMidi - prev) < 0.6) {
+    // Deadband hysteresis: ignore micro-shifts (< 1.1 semitones) on rapid adjacent notes
+    if (Math.abs(targetMidi - prev) < 1.1) {
       return Math.round(prev);
     }
-    const alpha = 1 - Math.exp(-12 * Math.max(0.001, dt));
+    const alpha = 1 - Math.exp(-6.5 * Math.max(0.001, dt));
     const next = prev + (targetMidi - prev) * alpha;
     this.smoothedAnchorMidi[hand] = next;
     return Math.round(next);
