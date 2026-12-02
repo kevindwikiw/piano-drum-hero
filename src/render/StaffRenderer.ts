@@ -307,8 +307,7 @@ export class StaffRenderer {
 
       const pos = getCachedStaffPos(note.midiNumber, note.hand === "left" ? "bass" : "treble");
       const isPlayingNow = currentTime >= note.startTime - 0.06 && currentTime <= note.startTime + note.duration;
-      const isHeadAtPlayhead = Math.abs(timeDiff) <= 0.12;
-      const isTarget = Boolean(activeTargetMidis?.has(note.midiNumber) && isHeadAtPlayhead);
+      const isTarget = Boolean(activeTargetMidis?.has(note.midiNumber) && isPlayingNow);
 
       const noteY =
         pos.clef === "treble"
