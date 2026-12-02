@@ -118,7 +118,33 @@ export class PianoSynth {
     }
   }
 
+  private midiOut: MIDIOutput | null = null;
+  private midiInitAttempted = false;
+
+  private ensureMidiOut(): void {
+    if (this.midiInitAttempted || typeof navigator === "undefined" || !navigator.requestMIDIAccess) {
+      return;
+    }
+    this.midiInitAttempted = true;
+    navigator.requestMIDIAccess().then((access) => {
+      const outputs = Array.from(access.outputs.values());
+      // Prefer Roland RP107 if connected, otherwise first available MIDI output
+      this.midiOut =
+        outputs.find((o) => /roland|rp107/i.test(o.name ?? "")) ?? outputs[0] ?? null;
+    }).catch(() => {
+      // Ignore if MIDI permission denied or unavailable
+    });
+  }
+
   public playNote(midiNumber: number, durationSec: number = 0.4, velocity: number = 92): void {
+    this.ensureMidiOut();
+    if (this.midiOut) {
+      const vel = Math.max(1, Math.min(127, Math.round(velocity)));
+      const now = typeof performance !== "undefined" ? performance.now() : Date.now();
+      this.midiOut.send([0x90, midiNumber, vel], now);
+      this.midiOut.send([0x80, midiNumber, 0], now + Math.max(40, durationSec * 1000));
+      return;
+    }
     const voice = this.spawnVoice(midiNumber, velocity);
     if (!voice || !this.ctx) return;
 
