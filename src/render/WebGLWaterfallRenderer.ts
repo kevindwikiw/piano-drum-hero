@@ -386,10 +386,11 @@ export class WebGLWaterfallRenderer {
           : (keyPos.isBlack ? theme.rhBlackRgb : theme.rhWhiteRgb);
 
         this.pushQuad(lane.x, noteY, lane.width, noteHeight, r, g, b, 1.0, 5.0);
-        // Consistent GPU impact glow peaking right at hit-line (timeDiff = 0) for any note length
-        const absDiff = Math.abs(timeDiff);
-        if (absDiff <= 0.10 && noteY < height - 2) {
-          const impact = 1 - absDiff / 0.10;
+        // Sustained GPU hit-line glow while the tile crosses the felt strip (1 quad, zero-alloc)
+        const isCrossingHitLine = timeDiff <= 0.08 && timeDiff >= -note.duration;
+        if (isCrossingHitLine && noteY < height - 2) {
+          const burst = Math.abs(timeDiff) <= 0.10 ? 1 - Math.abs(timeDiff) / 0.10 : 0;
+          const alpha = 0.40 + 0.40 * burst;
           const glowY = Math.max(noteY, Math.min(height - 8, noteY + noteHeight - 8));
           this.pushQuad(
             lane.x - 1,
@@ -399,7 +400,7 @@ export class WebGLWaterfallRenderer {
             Math.min(1, r + 0.35),
             Math.min(1, g + 0.35),
             Math.min(1, b + 0.35),
-            0.75 * impact,
+            alpha,
             4.0
           );
         }
