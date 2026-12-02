@@ -120,6 +120,75 @@ export class PianoSynth {
 
   private midiOut: MIDIOutput | null = null;
   private midiInitAttempted = false;
+  private sampleBuffers = new Map<number, AudioBuffer>();
+  private samplesLoading = false;
+
+  private ensureRealSamplesLoaded(): void {
+    if (this.samplesLoading || typeof fetch === "undefined") return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    this.samplesLoading = true;
+
+    const anchors: [number, string][] = [
+      [36, "C2"],
+      [42, "Gb2"],
+      [48, "C3"],
+      [54, "Gb3"],
+      [60, "C4"],
+      [66, "Gb4"],
+      [72, "C5"],
+      [78, "Gb5"],
+      [84, "C6"],
+    ];
+    const baseUrl = "https://gleitz.github.io/midi-js-soundfonts/MusyngKite/acoustic_grand_piano-mp3/";
+    for (const [midi, name] of anchors) {
+      fetch(`${baseUrl}${name}.mp3`)
+        .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject()))
+        .then((buf) => ctx.decodeAudioData(buf))
+        .then((decoded) => {
+          this.sampleBuffers.set(midi, decoded);
+        })
+        .catch(() => {
+          // Offline or blocked — oscillator synth fallback remains active
+        });
+    }
+  }
+
+  private playRealSample(midiNumber: number, durationSec: number, velocity: number): boolean {
+    if (this.sampleBuffers.size === 0) return false;
+    const ctx = this.ensureContext();
+    if (!ctx) return false;
+
+    let bestMidi = -1;
+    let bestDist = Infinity;
+    for (const anchor of this.sampleBuffers.keys()) {
+      const d = Math.abs(midiNumber - anchor);
+      if (d < bestDist) {
+        bestDist = d;
+        bestMidi = anchor;
+      }
+    }
+    const buffer = this.sampleBuffers.get(bestMidi);
+    if (!buffer) return false;
+
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    src.playbackRate.value = Math.pow(2, (midiNumber - bestMidi) / 12);
+
+    const gain = ctx.createGain();
+    const peak = Math.max(0.05, Math.min(1, (velocity / 127) * 0.75));
+    const now = ctx.currentTime;
+    const stopAt = now + Math.max(0.08, durationSec) + 0.35;
+    gain.gain.setValueAtTime(peak, now);
+    gain.gain.setValueAtTime(peak, now + Math.max(0.05, durationSec));
+    gain.gain.exponentialRampToValueAtTime(0.0008, stopAt);
+
+    src.connect(gain);
+    gain.connect(ctx.destination);
+    src.start(now);
+    src.stop(stopAt + 0.02);
+    return true;
+  }
 
   private ensureMidiOut(): void {
     if (this.midiInitAttempted || typeof navigator === "undefined" || !navigator.requestMIDIAccess) {
@@ -138,11 +207,15 @@ export class PianoSynth {
 
   public playNote(midiNumber: number, durationSec: number = 0.4, velocity: number = 92): void {
     this.ensureMidiOut();
+    this.ensureRealSamplesLoaded();
     if (this.midiOut) {
       const vel = Math.max(1, Math.min(127, Math.round(velocity)));
       const now = typeof performance !== "undefined" ? performance.now() : Date.now();
       this.midiOut.send([0x90, midiNumber, vel], now);
       this.midiOut.send([0x80, midiNumber, 0], now + Math.max(40, durationSec * 1000));
+      return;
+    }
+    if (this.playRealSample(midiNumber, durationSec, velocity)) {
       return;
     }
     const voice = this.spawnVoice(midiNumber, velocity);
