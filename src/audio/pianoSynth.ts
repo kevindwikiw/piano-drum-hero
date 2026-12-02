@@ -125,8 +125,9 @@ export class PianoSynth {
 
   private ensureRealSamplesLoaded(): void {
     if (this.samplesLoading || typeof fetch === "undefined") return;
-    const ctx = this.ensureContext();
-    if (!ctx) return;
+    const audio = this.ensureContext();
+    if (!audio) return;
+    const { ctx } = audio;
     this.samplesLoading = true;
 
     const anchors: [number, string][] = [
@@ -156,8 +157,9 @@ export class PianoSynth {
 
   private playRealSample(midiNumber: number, durationSec: number, velocity: number): boolean {
     if (this.sampleBuffers.size === 0) return false;
-    const ctx = this.ensureContext();
-    if (!ctx) return false;
+    const audio = this.ensureContext();
+    if (!audio) return false;
+    const { ctx, out } = audio;
 
     let bestMidi = -1;
     let bestDist = Infinity;
@@ -184,7 +186,7 @@ export class PianoSynth {
     gain.gain.exponentialRampToValueAtTime(0.0008, stopAt);
 
     src.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(out);
     src.start(now);
     src.stop(stopAt + 0.02);
     return true;
