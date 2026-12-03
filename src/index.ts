@@ -1127,7 +1127,7 @@ if (btnDemo) {
 }
 
 function updateRestartVisibility(forceShow?: boolean) {
-  const show = forceShow ?? (isPlaying || isDemoPlaying || engine.currentTime > 0.05);
+  const show = forceShow ?? (isPlaying || isDemoPlaying || engine.getState().currentTime > 0.05);
   btnRestart.classList.toggle("hidden", !show);
 }
 
