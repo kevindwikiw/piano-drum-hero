@@ -1,4 +1,4 @@
-app = "musical-hero"
+app = "piano-drum-hero"
 primary_region = "sin"
 
 [build]
