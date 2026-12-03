@@ -25,12 +25,17 @@ export class AcousticGuitarSynth {
     return this.out ? { ctx: this.ctx, out: this.out } : null;
   }
 
-  public playNote(midiNumber: number, durationSec: number = 0.5, velocity: number = 96): void {
+  public playNote(
+    midiNumber: number,
+    durationSec: number = 0.5,
+    velocity: number = 96,
+    delaySec: number = 0
+  ): void {
     const audio = this.ensureContext();
     if (!audio) return;
     const { ctx, out } = audio;
 
-    const now = ctx.currentTime;
+    const now = ctx.currentTime + Math.max(0, delaySec);
     const freq = midiToFrequency(midiNumber);
     const amp = Math.max(0.05, Math.min(0.55, (velocity / 127) * 0.42));
     const decay = Math.max(0.25, durationSec + 0.35);

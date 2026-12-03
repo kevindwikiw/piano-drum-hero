@@ -247,6 +247,7 @@ const reusableTargetMidis = new Set<number>();
 const reusableTargetHands = new Map<number, import("./song/types").Hand>();
 const reusableTargetFingers = new Map<number, number>();
 const reusableTargetAnchors = new Map<number, number>();
+const reusableTargetStrings = new Map<number, number>();
 const reusableRhFingers: number[] = [];
 const reusableLhFingers: number[] = [];
 const reusableRhFingerToMidi = new Map<number, number>();
@@ -523,6 +524,26 @@ function handleNoteStrike(midi: number) {
     if (reusableTargets[i].midiNumber === midi) {
       struckHand = reusableTargets[i].hand || "right";
       break;
+    }
+  }
+
+  if (currentInstrument === "guitar" && reusableTargets.length > 1) {
+    const matchedChord = reusableTargets.some((t) => t.midiNumber === midi);
+    if (matchedChord) {
+      let totalPts = 0;
+      let lastRating = "good";
+      for (let i = 0; i < reusableTargets.length; i++) {
+        const res = engine.onNoteInput(reusableTargets[i].midiNumber);
+        if (res) {
+          totalPts += res.points;
+          lastRating = res.rating;
+        }
+      }
+      if (totalPts > 0) {
+        const chName = reusableTargets[0].chordName;
+        showToast(`Strum: ${chName ?? "Chord"}! (${lastRating.toUpperCase()} +${totalPts})`);
+      }
+      return;
     }
   }
 
@@ -1322,7 +1343,7 @@ function gameLoop(now: number) {
         drumSynth.trigger(n.midiNumber, n.velocity ?? 100);
         drumKitRenderer.triggerHit(n.midiNumber);
       } else if (currentInstrument === "guitar") {
-        guitarSynth.playNote(n.midiNumber, n.duration, n.velocity ?? 96);
+        guitarSynth.playNote(n.midiNumber, n.duration, n.velocity ?? 96, (n.stringIndex ?? 0) * 0.016);
       } else {
         pianoSynth.playNote(n.midiNumber, n.duration, n.velocity ?? 92);
       }
@@ -1418,12 +1439,16 @@ function gameLoop(now: number) {
   reusableTargetHands.clear();
   reusableTargetFingers.clear();
   reusableTargetAnchors.clear();
+  reusableTargetStrings.clear();
   reusableExpectedMidis.length = 0;
 
   for (let i = 0; i < reusableTargets.length; i++) {
     const t = reusableTargets[i];
     reusableTargetMidis.add(t.midiNumber);
     reusableExpectedMidis.push(t.midiNumber);
+    if (t.stringIndex !== undefined) {
+      reusableTargetStrings.set(t.midiNumber, t.stringIndex);
+    }
   }
 
   // Highlight ALL notes currently crossing the hit line for their full MIDI duration
@@ -1619,7 +1644,15 @@ function gameLoop(now: number) {
     }
     guitarCtx.save();
     guitarCtx.scale(dpr, dpr);
-    guitarRenderer.render(guitarCtx, guitarWidth, guitarHeight, activeKeys, reusableTargetMidis, currentTheme);
+    guitarRenderer.render(
+      guitarCtx,
+      guitarWidth,
+      guitarHeight,
+      activeKeys,
+      reusableTargetMidis,
+      currentTheme,
+      reusableTargetStrings
+    );
     guitarCtx.restore();
   }
 
@@ -1720,13 +1753,18 @@ function gameLoop(now: number) {
     }
   } else if (currentInstrument === "guitar") {
     if (reusableTargets.length > 0) {
-      const labels: string[] = [];
-      for (let i = 0; i < reusableTargets.length; i++) {
-        const g = mapMidiToGuitarStringFret(reusableTargets[i].midiNumber);
-        const txt = `${g.stringName}:${g.fret}`;
-        if (!labels.includes(txt)) labels.push(txt);
+      const ch = reusableTargets[0].chordName;
+      if (ch) {
+        targetStr = `Chord: ${ch}`;
+      } else {
+        const labels: string[] = [];
+        for (let i = 0; i < reusableTargets.length; i++) {
+          const g = mapMidiToGuitarStringFret(reusableTargets[i].midiNumber, reusableTargets[i].stringIndex);
+          const txt = `${g.stringName}:${g.fret}`;
+          if (!labels.includes(txt)) labels.push(txt);
+        }
+        targetStr = labels.join(" ");
       }
-      targetStr = labels.join(" ");
     }
   } else if (reusableTargets.length === 1) {
     const t = reusableTargets[0];

@@ -594,7 +594,7 @@ export class WebGLWaterfallRenderer {
 
     for (let i = startIdx; i < notes.length; i++) {
       const note = notes[i];
-      const mapped = mapMidiToGuitarStringFret(note.midiNumber);
+      const mapped = mapMidiToGuitarStringFret(note.midiNumber, note.stringIndex);
       const lane = lanes[mapped.stringIndex];
       if (!lane) continue;
 

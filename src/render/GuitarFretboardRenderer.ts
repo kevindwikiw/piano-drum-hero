@@ -33,7 +33,8 @@ export class GuitarFretboardRenderer {
     height: number,
     activeMidis: Set<number>,
     targetMidis: Set<number>,
-    theme: AppTheme = THEMES.concert
+    theme: AppTheme = THEMES.concert,
+    targetStringMap?: Map<number, number>
   ): void {
     ctx.save();
     ctx.fillStyle = theme.stageBgHex;
@@ -111,7 +112,7 @@ export class GuitarFretboardRenderer {
 
     // Draw target & active fret markers
     const drawMarker = (midi: number, isActive: boolean) => {
-      const mapped = mapMidiToGuitarStringFret(midi);
+      const mapped = mapMidiToGuitarStringFret(midi, targetStringMap?.get(midi));
       const row = GUITAR_STRINGS.length - 1 - mapped.stringIndex;
       const sy = padY + (row + 0.5) * rowH;
       const sx =

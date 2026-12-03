@@ -1,4 +1,19 @@
 import type { Song, SongNote } from "../song/types";
+import { buildGuitarChordNotes } from "./guitarKit";
+
+function buildChordProgression(
+  bpm: number,
+  chords: string[],
+  beatsPerChord: number = 2
+): { notes: SongNote[]; duration: number } {
+  const stepSec = (60 / bpm) * beatsPerChord;
+  const leadIn = 0.8;
+  const notes: SongNote[] = [];
+  chords.forEach((ch, i) => {
+    notes.push(...buildGuitarChordNotes(ch, leadIn + i * stepSec, stepSec * 0.85));
+  });
+  return { notes, duration: leadIn + chords.length * stepSec + 0.6 };
+}
 
 function buildGuitarTab(
   bpm: number,
@@ -49,7 +64,28 @@ const asturias = buildGuitarTab(136, 0.22, [
   40, 59, 43, 59, 45, 59, 48, 59, 47, 59, 45, 59, 43, 59,
 ]);
 
+const openChords = buildChordProgression(84, [
+  "C", "C", "G", "G", "Am", "Am", "F", "F",
+  "C", "G", "Am", "F", "C",
+]);
+
+const campfireStrum = buildChordProgression(100, [
+  "Em", "Em", "C", "C", "G", "G", "D", "D",
+  "Em", "C", "G", "D", "Em",
+]);
+
 export const STARTER_GUITAR_SONGS: Song[] = [
+  {
+    id: "guitar-open-chords",
+    title: "Open Chords Strum (C - G - Am - F)",
+    artist: "Guitar Trainer (Chord Strum)",
+    bpm: 84,
+    duration: openChords.duration,
+    instrument: "guitar",
+    tier: 1,
+    tierLabel: "Tier 1 · Opening Licks",
+    tracks: [{ name: "Guitar Chords", notes: openChords.notes }],
+  },
   {
     id: "guitar-open-strings",
     title: "Open Strings Warmup",
@@ -93,6 +129,17 @@ export const STARTER_GUITAR_SONGS: Song[] = [
     tier: 2,
     tierLabel: "Tier 2 · Rising Virtuoso",
     tracks: [{ name: "Guitar", notes: romanceAnonimo.notes }],
+  },
+  {
+    id: "guitar-campfire-strum",
+    title: "Campfire Strum (Em - C - G - D)",
+    artist: "Guitar Trainer (Pop Strum)",
+    bpm: 100,
+    duration: campfireStrum.duration,
+    instrument: "guitar",
+    tier: 2,
+    tierLabel: "Tier 2 · Rising Virtuoso",
+    tracks: [{ name: "Guitar Chords", notes: campfireStrum.notes }],
   },
   {
     id: "guitar-nothing-else",

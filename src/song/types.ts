@@ -9,6 +9,8 @@ export interface SongNote {
   hand?: Hand;
   finger?: 1 | 2 | 3 | 4 | 5;
   anchorMidi?: number; // Thumb anchor MIDI for hand-guide rendering
+  stringIndex?: number; // 0..5 for 6-string guitar
+  chordName?: string;   // e.g. "C", "G", "Am", "F"
 }
 
 export interface Track {

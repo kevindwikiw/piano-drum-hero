@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   GUITAR_STRINGS,
+  buildGuitarChordNotes,
   calculateGuitarLanePositions,
   mapMidiToGuitarStringFret,
 } from "../src/guitar/guitarKit";
@@ -54,6 +55,19 @@ describe("Real 6-String Guitar Mode", () => {
 
   test("AcousticGuitarSynth handles headless playNote safely", () => {
     const synth = new AcousticGuitarSynth();
-    expect(() => synth.playNote(64, 0.4, 96)).not.toThrow();
+    expect(() => synth.playNote(64, 0.4, 96, 0.016)).not.toThrow();
+  });
+
+  test("builds 5-string open C major strumming chord with exact string voicings", () => {
+    const cChord = buildGuitarChordNotes("C", 1.0, 0.8);
+    expect(cChord.length).toBe(5);
+    expect(cChord[0].chordName).toBe("C");
+    expect(cChord.map((n) => [n.stringIndex, n.midiNumber])).toEqual([
+      [1, 48], // A2 fret 3 (C3)
+      [2, 52], // D3 fret 2 (E3)
+      [3, 55], // G3 fret 0 (G3)
+      [4, 60], // B3 fret 1 (C4)
+      [5, 64], // e4 fret 0 (E4)
+    ]);
   });
 });
