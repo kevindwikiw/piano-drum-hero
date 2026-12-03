@@ -126,8 +126,8 @@ export class DrumStaffRenderer {
     const maxDur = getCachedMaxDuration(notes);
     const minStartTime = currentTime - maxDur + (staffMarginLeft - 20 - playheadX) / pixelsPerSecond;
     const startIdx = findFirstNoteIndex(notes, minStartTime);
-    const headRx = isFullMode ? Math.max(6, lineSpacing * 0.42) : 5;
-    const headRy = isFullMode ? Math.max(4.5, lineSpacing * 0.32) : 3.6;
+    const headRx = isFullMode ? Math.max(6.5, lineSpacing * 0.46) : 6.2;
+    const headRy = isFullMode ? Math.max(4.8, lineSpacing * 0.34) : 4.5;
 
     for (let i = startIdx; i < notes.length; i++) {
       const note = notes[i];

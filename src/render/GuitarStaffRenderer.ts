@@ -121,8 +121,8 @@ export class GuitarStaffRenderer {
     const maxDur = getCachedMaxDuration(notes);
     const minStartTime = currentTime - maxDur + (staffMarginLeft - 20 - playheadX) / pixelsPerSecond;
     const startIdx = findFirstNoteIndex(notes, minStartTime);
-    const headRx = isFullMode ? Math.max(6, lineSpacing * 0.46) : 5;
-    const headRy = isFullMode ? Math.max(4.5, lineSpacing * 0.34) : 3.6;
+    const headRx = isFullMode ? Math.max(6.5, lineSpacing * 0.48) : 6.2;
+    const headRy = isFullMode ? Math.max(4.8, lineSpacing * 0.35) : 4.5;
 
     let lastChordTime = -999;
     for (let i = startIdx; i < notes.length; i++) {

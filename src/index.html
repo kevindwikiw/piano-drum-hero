@@ -1332,6 +1332,20 @@
       #piano-canvas {
         height: 104px;
       }
+      #guitar-canvas, #drum-canvas {
+        min-height: 210px;
+      }
+      .settings-popover {
+        position: fixed;
+        top: auto;
+        bottom: max(12px, env(safe-area-inset-bottom));
+        left: 12px;
+        right: 12px;
+        width: auto;
+        max-height: 75dvh;
+        overflow-y: auto;
+        transform-origin: bottom center;
+      }
       #staff-container {
         height: 128px;
       }
