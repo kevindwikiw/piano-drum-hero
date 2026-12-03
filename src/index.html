@@ -1343,7 +1343,16 @@
         max-width: 150px;
       }
       #controls {
-        gap: 5px;
+        width: 100%;
+        display: flex;
+        justify-content: space-between;
+        gap: 6px;
+      }
+      #controls > button {
+        flex: 1;
+        text-align: center;
+        padding: 6px 6px;
+        font-size: 12px;
       }
       select, button {
         padding: 6px 9px;
@@ -1352,13 +1361,26 @@
       button.primary {
         min-width: 66px;
       }
+      .hud-stats {
+        width: 100%;
+        justify-content: space-between;
+        padding: 3px 8px;
+      }
       .stat-badge {
-        min-width: 52px;
-        padding: 2px 8px;
+        min-width: 44px;
+        padding: 1px 6px;
       }
       .stat-badge.highlight {
-        min-width: 140px;
-        padding: 2px 10px;
+        min-width: 0;
+        flex: 1;
+        padding: 1px 8px;
+      }
+      #status-toast {
+        top: 6px;
+        padding: 4px 12px;
+        font-size: 11px;
+        min-width: 0;
+        max-width: 88vw;
       }
       .timeline-restart-text {
         display: none;
