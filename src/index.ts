@@ -1062,6 +1062,8 @@ function setAdminError(msg: string) {
 
 function showAdminSession(user: string) {
   setAdminError("");
+  const card = document.getElementById("admin-card");
+  if (card) { card.style.maxWidth = ""; card.style.height = ""; }
   if (adminLoginBox) adminLoginBox.style.display = "none";
   if (adminSessionBar) adminSessionBar.style.display = "flex";
   if (adminUserBadge) adminUserBadge.textContent = `Signed in as ${user}`;
@@ -1102,6 +1104,8 @@ btnAdminLogout?.addEventListener("click", async () => {
   if (adminPassInput) adminPassInput.value = "";
   if (adminSessionBar) adminSessionBar.style.display = "none";
   if (adminList) adminList.style.display = "none";
+  const card = document.getElementById("admin-card");
+  if (card) { card.style.maxWidth = "380px"; card.style.height = "auto"; }
   if (adminLoginBox) adminLoginBox.style.display = "flex";
   if (adminUnlockStep) adminUnlockStep.style.display = "flex";
   if (adminUserStep) adminUserStep.style.display = "none";
@@ -1330,6 +1334,8 @@ btnAdminLogout?.addEventListener("click", async () => {
   if (adminPassInput) adminPassInput.value = "";
   if (adminSessionBar) adminSessionBar.style.display = "none";
   if (adminList) adminList.style.display = "none";
+  const card = document.getElementById("admin-card");
+  if (card) { card.style.maxWidth = "380px"; card.style.height = "auto"; }
   if (adminLoginBox) adminLoginBox.style.display = "flex";
   if (adminUnlockStep) adminUnlockStep.style.display = "flex";
   if (adminUserStep) adminUserStep.style.display = "none";
