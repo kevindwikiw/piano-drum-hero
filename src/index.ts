@@ -87,6 +87,7 @@ const hudTitle = document.querySelector(".hud-title") as HTMLElement | null;
 const selectMode = document.getElementById("select-mode") as HTMLSelectElement;
 const selectHand = document.getElementById("select-hand") as HTMLSelectElement;
 const selectFingering = document.getElementById("select-fingering") as HTMLSelectElement | null;
+const selectGuitarTone = document.getElementById("select-guitar-tone") as HTMLSelectElement | null;
 const selectView = document.getElementById("select-view") as HTMLSelectElement;
 const selectTheme = document.getElementById("select-theme") as HTMLSelectElement;
 const metaThemeColor = document.getElementById("meta-theme-color") as HTMLMetaElement | null;
@@ -193,6 +194,16 @@ const pianoSynth = new PianoSynth();
 const guitarRenderer = new GuitarFretboardRenderer();
 const guitarStaffRenderer = new GuitarStaffRenderer();
 const guitarSynth = new AcousticGuitarSynth();
+const savedGuitarTone = (localStorage.getItem("guitarTone") || "acoustic") as import("./audio/guitarSynth").GuitarTone;
+guitarSynth.setTone(savedGuitarTone);
+if (selectGuitarTone) {
+  selectGuitarTone.value = savedGuitarTone;
+  selectGuitarTone.addEventListener("change", () => {
+    const tone = selectGuitarTone.value as import("./audio/guitarSynth").GuitarTone;
+    guitarSynth.setTone(tone);
+    localStorage.setItem("guitarTone", tone);
+  });
+}
 let cachedGuitarLanes: GuitarLaneRect[] = [];
 let cachedGuitarLanesW = 0;
 const waterfallRenderer = new WaterfallRenderer();
