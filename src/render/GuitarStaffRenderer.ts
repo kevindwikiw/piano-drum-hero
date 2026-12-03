@@ -24,7 +24,7 @@ export class GuitarStaffRenderer {
     const isFullMode = height > 180;
     const lineSpacing = isFullMode
       ? Math.min(18, Math.max(10, Math.floor(height * 0.055)))
-      : 8;
+      : 12;
     const staffMarginLeft = isFullMode ? 96 : 70;
     const staffHeight = 4 * lineSpacing;
     const bottomY = Math.round(height * 0.5 + staffHeight * 0.5);
