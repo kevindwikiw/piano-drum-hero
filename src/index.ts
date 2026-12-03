@@ -1128,7 +1128,9 @@ if (btnDemo) {
 
 function updateRestartVisibility(forceShow?: boolean) {
   const show = forceShow ?? (isPlaying || isDemoPlaying || parseFloat(timelineSlider.value) > 0.05);
-  btnRestart.classList.toggle("hidden", !show);
+  btnRestart.disabled = !show;
+  btnRestart.style.opacity = show ? "1" : "0.38";
+  btnRestart.style.pointerEvents = show ? "auto" : "none";
 }
 
 btnRestart.addEventListener("click", () => {
