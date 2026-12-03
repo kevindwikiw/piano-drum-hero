@@ -587,11 +587,12 @@ export class WebGLWaterfallRenderer {
       this.pushQuad(cx - 1, 0, 2, height, theme.octaveLineRgba[0], theme.octaveLineRgba[1], theme.octaveLineRgba[2], 0.35, 0);
     }
 
-    // 2. Falling string tiles
+    // 2. Falling guitar gems (petik) & wide strum bars (genjreng)
     const maxDur = getCachedMaxDuration(notes);
     const minStartTime = currentTime - maxDur - 40 / pixelsPerSecond;
     const startIdx = findFirstNoteIndex(notes, minStartTime);
 
+    let lastStrumTime = -999;
     for (let i = startIdx; i < notes.length; i++) {
       const note = notes[i];
       const mapped = mapMidiToGuitarStringFret(note.midiNumber, note.stringIndex);
@@ -599,18 +600,29 @@ export class WebGLWaterfallRenderer {
       if (!lane) continue;
 
       const timeDiff = note.startTime - currentTime;
-      const noteHeight = Math.max(16, note.duration * pixelsPerSecond);
-      const noteY = height - timeDiff * pixelsPerSecond - noteHeight;
-      if (noteY + noteHeight < -40) break;
-      if (noteY > height) continue;
+      const isStrum = Boolean(note.chordName);
+      const gemH = isStrum ? 14 : 22;
+      const gemY = height - timeDiff * pixelsPerSecond - gemH;
+      if (gemY + gemH < -40) break;
+      if (gemY > height) continue;
 
       const [r, g, b] = GUITAR_STRINGS[mapped.stringIndex].rgb;
-      this.pushQuad(lane.x, noteY, lane.width, noteHeight, r, g, b, 1.0, 6.0);
 
-      if (timeDiff <= 0.08 && timeDiff >= -note.duration && noteY < height - 2) {
-        const burst = Math.abs(timeDiff) <= 0.10 ? 1 - Math.abs(timeDiff) / 0.10 : 0;
-        const glowY = Math.max(noteY, Math.min(height - 8, noteY + noteHeight - 8));
-        this.pushQuad(lane.x - 1, glowY, lane.width + 2, 8, Math.min(1, r + 0.35), Math.min(1, g + 0.35), Math.min(1, b + 0.35), 0.4 + 0.4 * burst, 4.0);
+      // Draw a subtle horizontal strum connector bar once per chord slice
+      if (isStrum && Math.abs(note.startTime - lastStrumTime) > 0.02 && lanes.length === 6) {
+        lastStrumTime = note.startTime;
+        const barX = lanes[0].x;
+        const barW = lanes[5].x + lanes[5].width - barX;
+        this.pushQuad(barX, gemY + 3, barW, 8, 0.92, 0.84, 0.68, 0.28, 4.0);
+      }
+
+      const gemW = isStrum ? Math.min(lane.width * 0.72, 34) : Math.min(lane.width * 0.56, 26);
+      const gemX = lane.x + (lane.width - gemW) * 0.5;
+      this.pushQuad(gemX, gemY, gemW, gemH, r, g, b, 1.0, gemH * 0.5);
+
+      if (Math.abs(timeDiff) <= 0.10 && gemY < height - 2) {
+        const burst = 1 - Math.abs(timeDiff) / 0.10;
+        this.pushQuad(gemX - 2, gemY - 2, gemW + 4, gemH + 4, 1.0, 1.0, 1.0, 0.45 * burst, gemH * 0.5);
       }
     }
 
