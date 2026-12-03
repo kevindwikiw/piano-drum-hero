@@ -1113,6 +1113,7 @@ btnAdminLogout?.addEventListener("click", async () => {
 
 btnAdminBack?.addEventListener("click", () => {
   navigateTo("/stage");
+  syncRouteFromLocation();
 });
 
 syncRouteFromLocation();
@@ -1368,6 +1369,7 @@ btnAdminLogout?.addEventListener("click", async () => {
 
 btnAdminBack?.addEventListener("click", () => {
   navigateTo("/stage");
+  syncRouteFromLocation();
 });
 
 syncRouteFromLocation();
