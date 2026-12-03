@@ -777,10 +777,11 @@ function renderLauncher() {
   const visibleItems = allItems.slice(0, launcherPageSize);
   const currentIdx = parseInt(selectSong.value, 10);
 
-  for (const { song, idx } of visibleItems) {
+  visibleItems.forEach(({ song, idx }, cardIdx) => {
     const card = document.createElement("button");
     card.type = "button";
     card.className = `song-card${idx === currentIdx ? " active" : ""}`;
+    card.style.setProperty("--i", cardIdx.toString());
     const lv = computeSongDifficultyRating(song);
     const dur = Math.round(song.duration);
     card.innerHTML = `
@@ -795,7 +796,7 @@ function renderLauncher() {
       navigateTo("/play", { inst: currentInstrument, song: song.id });
     });
     launcherSongs.appendChild(card);
-  }
+  });
 
   if (allItems.length > visibleItems.length) {
     const moreBtn = document.createElement("button");

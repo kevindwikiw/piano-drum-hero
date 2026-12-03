@@ -361,6 +361,28 @@
       display: none;
     }
 
+    @keyframes launcherEnter {
+      from {
+        opacity: 0;
+        transform: translateY(8px) scale(0.985);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    @keyframes cardEnter {
+      from {
+        opacity: 0;
+        transform: translateY(6px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
     .launcher-card {
       width: min(860px, 100%);
       max-height: min(90vh, 740px);
@@ -373,6 +395,7 @@
       border: 1px solid var(--hud-border);
       box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
       color: var(--text-primary);
+      animation: launcherEnter 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
     }
 
     .launcher-header {
@@ -485,6 +508,8 @@
       box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
       text-align: left;
       cursor: pointer;
+      animation: cardEnter 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+      animation-delay: calc(min(var(--i, 0), 8) * 22ms);
       transition: transform 140ms ease, border-color 140ms ease, background 140ms ease, box-shadow 140ms ease;
     }
 
