@@ -1021,35 +1021,46 @@ function navigateTo(route: "/stage" | "/play", params?: Record<string, string>) 
 function renderAdminList() {
   if (!adminList) return;
   adminList.innerHTML = "";
-  const editable = songs.filter((s) => !s.tier);
-  if (editable.length === 0) {
-    adminList.innerHTML = `<div style="color:var(--text-muted);font-size:13px;padding:12px;">No imported/community songs yet.</div>`;
+  if (songs.length === 0) {
+    adminList.innerHTML = `<div style="color:var(--text-muted);font-size:13px;padding:12px;">No songs found.</div>`;
     return;
   }
-  for (const s of editable) {
+  for (const s of songs) {
     const row = document.createElement("div");
-    row.style.cssText = "display:flex;gap:8px;align-items:center;padding:8px;border:1px solid var(--badge-border);border-radius:10px;background:var(--badge-bg);";
+    const tag = !s.tier ? "ⓘ Imported" : `Tier ${s.tier}`;
+    row.style.cssText = "display:flex;gap:8px;align-items:center;padding:8px;border:1px solid var(--badge-border);border-radius:10px;background:var(--badge-bg);flex-wrap:wrap;";
     row.innerHTML = `
-      <input type="text" class="launcher-search admin-title" value="${s.title.replace(/"/g, "&quot;")}" style="flex:1.4;padding:6px 8px;font-size:12px;" />
-      <input type="text" class="launcher-search admin-artist" value="${s.artist.replace(/"/g, "&quot;")}" style="flex:1;padding:6px 8px;font-size:12px;" />
+      <input type="text" class="launcher-search admin-title" value="${s.title.replace(/"/g, "&quot;")}" placeholder="Judul lagu" style="flex:1.4;min-width:140px;padding:6px 8px;font-size:12px;" />
+      <input type="text" class="launcher-search admin-artist" value="${s.artist.replace(/"/g, "&quot;")}" placeholder="Pembuat" style="flex:1;min-width:110px;padding:6px 8px;font-size:12px;" />
+      <input type="number" class="launcher-search admin-bpm" value="${Math.round(s.bpm)}" min="20" max="300" style="width:68px;padding:6px 8px;font-size:12px;" title="BPM" />
+      <span class="song-card-info" style="min-width:68px;text-align:center;">${tag}</span>
       <button type="button" class="primary admin-save" style="min-width:64px;padding:6px 10px;">Save</button>
     `;
     const saveBtn = row.querySelector<HTMLButtonElement>(".admin-save")!;
     saveBtn.addEventListener("click", async () => {
       const nextTitle = row.querySelector<HTMLInputElement>(".admin-title")!.value.trim();
       const nextArtist = row.querySelector<HTMLInputElement>(".admin-artist")!.value.trim();
+      const nextBpm = Math.max(20, Math.min(300, parseInt(row.querySelector<HTMLInputElement>(".admin-bpm")!.value, 10) || s.bpm));
       if (!nextTitle) return;
       s.title = nextTitle;
       s.artist = nextArtist || s.artist;
+      s.bpm = nextBpm;
       saveBtn.textContent = "...";
       try {
-        await fetch(`/api/songs/${encodeURIComponent(s.id)}`, {
+        const res = await fetch(`/api/songs/${encodeURIComponent(s.id)}`, {
           method: "PATCH",
           headers: { "Content-Type": "application/json", "x-admin-key": activeAdminKey },
-          body: JSON.stringify({ title: s.title, artist: s.artist }),
+          body: JSON.stringify({ title: s.title, artist: s.artist, bpm: s.bpm }),
         });
+        if (!res.ok && s.tracks.length > 0) {
+          await fetch("/api/songs", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(s),
+          });
+        }
       } catch {
-        // ignore if local-only
+        // ignore if offline
       }
       saveBtn.textContent = "Saved";
       populateSongSelector();
@@ -1147,35 +1158,46 @@ let activeAdminKey = "";
 function renderAdminList() {
   if (!adminList) return;
   adminList.innerHTML = "";
-  const editable = songs.filter((s) => !s.tier);
-  if (editable.length === 0) {
-    adminList.innerHTML = `<div style="color:var(--text-muted);font-size:13px;padding:12px;">No imported/community songs yet.</div>`;
+  if (songs.length === 0) {
+    adminList.innerHTML = `<div style="color:var(--text-muted);font-size:13px;padding:12px;">No songs found.</div>`;
     return;
   }
-  for (const s of editable) {
+  for (const s of songs) {
     const row = document.createElement("div");
-    row.style.cssText = "display:flex;gap:8px;align-items:center;padding:8px;border:1px solid var(--badge-border);border-radius:10px;background:var(--badge-bg);";
+    const tag = !s.tier ? "ⓘ Imported" : `Tier ${s.tier}`;
+    row.style.cssText = "display:flex;gap:8px;align-items:center;padding:8px;border:1px solid var(--badge-border);border-radius:10px;background:var(--badge-bg);flex-wrap:wrap;";
     row.innerHTML = `
-      <input type="text" class="launcher-search admin-title" value="${s.title.replace(/"/g, "&quot;")}" style="flex:1.4;padding:6px 8px;font-size:12px;" />
-      <input type="text" class="launcher-search admin-artist" value="${s.artist.replace(/"/g, "&quot;")}" style="flex:1;padding:6px 8px;font-size:12px;" />
+      <input type="text" class="launcher-search admin-title" value="${s.title.replace(/"/g, "&quot;")}" placeholder="Judul lagu" style="flex:1.4;min-width:140px;padding:6px 8px;font-size:12px;" />
+      <input type="text" class="launcher-search admin-artist" value="${s.artist.replace(/"/g, "&quot;")}" placeholder="Pembuat" style="flex:1;min-width:110px;padding:6px 8px;font-size:12px;" />
+      <input type="number" class="launcher-search admin-bpm" value="${Math.round(s.bpm)}" min="20" max="300" style="width:68px;padding:6px 8px;font-size:12px;" title="BPM" />
+      <span class="song-card-info" style="min-width:68px;text-align:center;">${tag}</span>
       <button type="button" class="primary admin-save" style="min-width:64px;padding:6px 10px;">Save</button>
     `;
     const saveBtn = row.querySelector<HTMLButtonElement>(".admin-save")!;
     saveBtn.addEventListener("click", async () => {
       const nextTitle = row.querySelector<HTMLInputElement>(".admin-title")!.value.trim();
       const nextArtist = row.querySelector<HTMLInputElement>(".admin-artist")!.value.trim();
+      const nextBpm = Math.max(20, Math.min(300, parseInt(row.querySelector<HTMLInputElement>(".admin-bpm")!.value, 10) || s.bpm));
       if (!nextTitle) return;
       s.title = nextTitle;
       s.artist = nextArtist || s.artist;
+      s.bpm = nextBpm;
       saveBtn.textContent = "...";
       try {
-        await fetch(`/api/songs/${encodeURIComponent(s.id)}`, {
+        const res = await fetch(`/api/songs/${encodeURIComponent(s.id)}`, {
           method: "PATCH",
           headers: { "Content-Type": "application/json", "x-admin-key": activeAdminKey },
-          body: JSON.stringify({ title: s.title, artist: s.artist }),
+          body: JSON.stringify({ title: s.title, artist: s.artist, bpm: s.bpm }),
         });
+        if (!res.ok && s.tracks.length > 0) {
+          await fetch("/api/songs", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(s),
+          });
+        }
       } catch {
-        // ignore if local-only
+        // ignore if offline
       }
       saveBtn.textContent = "Saved";
       populateSongSelector();

@@ -160,15 +160,16 @@ Bun.serve({
       }
       const id = decodeURIComponent(url.pathname.slice("/api/songs/".length));
       try {
-        const body = (await req.json()) as { title?: string; artist?: string };
+        const body = (await req.json()) as { title?: string; artist?: string; bpm?: number };
         const title = String(body.title ?? "").trim().slice(0, 120);
         const artist = String(body.artist ?? "").trim().slice(0, 120);
+        const bpm = Math.max(20, Math.min(300, Number(body.bpm) || 120));
         if (!title) return jsonResponse({ error: "Title required" }, 400);
         await db.execute({
-          sql: "UPDATE songs SET title = ?, artist = ? WHERE id = ?",
-          args: [title, artist || "Community MIDI", id],
+          sql: "UPDATE songs SET title = ?, artist = ?, bpm = ? WHERE id = ?",
+          args: [title, artist || "Community MIDI", bpm, id],
         });
-        return jsonResponse({ ok: true, id, title, artist });
+        return jsonResponse({ ok: true, id, title, artist, bpm });
       } catch (err) {
         console.error("PATCH /api/songs/:id error:", err);
         return jsonResponse({ error: "Failed to update song" }, 500);
