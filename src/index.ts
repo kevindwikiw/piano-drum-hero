@@ -1049,6 +1049,7 @@ function navigateTo(route: "/stage" | "/play", params?: Record<string, string>) 
   if (window.location.pathname + window.location.search !== target) {
     window.history.pushState(null, "", target);
   }
+  syncRouteFromLocation();
 }
 
 let activeUnlockToken = "";
