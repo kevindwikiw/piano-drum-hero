@@ -3,10 +3,12 @@ import {
   checkRateLimit,
   clearAttempts,
   extractSessionToken,
+  hashSecret,
   issueSessionToken,
   issueUnlockToken,
   recordFailedAttempt,
   safeEqual,
+  verifyHashedSecret,
   verifySessionToken,
   verifyUnlockToken,
 } from "../src/server/adminAuth";
@@ -16,6 +18,13 @@ describe("adminAuth", () => {
     expect(safeEqual("secret123", "secret123")).toBe(true);
     expect(safeEqual("secret123", "secret124")).toBe(false);
     expect(safeEqual("short", "longer")).toBe(false);
+  });
+
+  it("hashes and verifies secrets with scrypt", () => {
+    const hashed = hashSecret("KUZjan16");
+    expect(hashed).toContain(":");
+    expect(verifyHashedSecret("KUZjan16", hashed)).toBe(true);
+    expect(verifyHashedSecret("wrong", hashed)).toBe(false);
   });
 
   it("issues and verifies unlock tokens", () => {

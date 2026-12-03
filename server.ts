@@ -8,9 +8,18 @@ import {
   issueUnlockToken,
   recordFailedAttempt,
   safeEqual,
+  verifyHashedSecret,
   verifySessionToken,
   verifyUnlockToken,
 } from "./src/server/adminAuth";
+
+const DEFAULT_ADMIN_USER = process.env.ADMIN_USER || "u073158";
+const DEFAULT_PIN_HASH =
+  process.env.ADMIN_PIN_HASH ||
+  "9c8e6e969dfa3cc99121bc771032b19c:b1d9c450a62cd724a4dbc859c1bfc84499cec352e0ac64f897034686188d2e6f6f0deace2d0a7910aede6588cb659fccad9043db945126e95fed04d9a0688475";
+const DEFAULT_PASS_HASH =
+  process.env.ADMIN_PASSWORD_HASH ||
+  "483ad305d5741a9f2b579b2f6be634ad:801b89a60b8e85c6fb69c5f11a8091ab26df969f981622e04e69986da65c8e3529dfd6bfe0dbe3aa1c5788383e7b8c554910d26ddec4236089a9355241bb5b5d";
 
 const PORT = Number(process.env.PORT || 8080);
 const DIST_DIR = join(import.meta.dir, "dist");
@@ -48,6 +57,18 @@ async function ensureSchema(client: Client): Promise<void> {
   await client.execute(
     `CREATE INDEX IF NOT EXISTS idx_songs_created_at ON songs(created_at DESC)`
   );
+  await client.execute(`
+    CREATE TABLE IF NOT EXISTS admin_users (
+      username TEXT PRIMARY KEY,
+      password_hash TEXT NOT NULL,
+      pin_hash TEXT NOT NULL,
+      updated_at INTEGER NOT NULL
+    );
+  `);
+  await client.execute({
+    sql: `INSERT OR IGNORE INTO admin_users (username, password_hash, pin_hash, updated_at) VALUES (?, ?, ?, ?)`,
+    args: [DEFAULT_ADMIN_USER, DEFAULT_PASS_HASH, DEFAULT_PIN_HASH, Date.now()],
+  });
   schemaReady = true;
 }
 
@@ -171,8 +192,17 @@ Bun.serve({
         return jsonResponse({ error: `Too many attempts. Retry in ${rl.retryAfterSec}s` }, 429);
       }
       const body = (await req.json().catch(() => ({}))) as { key?: string };
-      const adminKey = process.env.ADMIN_KEY || "159852";
-      if (!safeEqual(String(body.key ?? ""), adminKey)) {
+      const key = String(body.key ?? "");
+      let pinOk = false;
+      const client = getDb();
+      if (client) {
+        await ensureSchema(client);
+        const res = await client.execute("SELECT pin_hash FROM admin_users");
+        pinOk = res.rows.some((r) => verifyHashedSecret(key, String(r.pin_hash)));
+      } else {
+        pinOk = verifyHashedSecret(key, DEFAULT_PIN_HASH);
+      }
+      if (!pinOk) {
         recordFailedAttempt(ip);
         return jsonResponse({ error: "Invalid unlock key" }, 401);
       }
@@ -194,17 +224,29 @@ Bun.serve({
       if (!verifyUnlockToken(String(body.unlockToken ?? ""))) {
         return jsonResponse({ error: "Unlock key expired or invalid" }, 401);
       }
-      const expectedUser = process.env.ADMIN_USER || "u073158";
-      const expectedPass = process.env.ADMIN_PASSWORD || "KUZjan16";
-      const userOk = safeEqual(String(body.username ?? "").trim(), expectedUser);
-      const passOk = safeEqual(String(body.password ?? ""), expectedPass);
-      if (!userOk || !passOk) {
+      const username = String(body.username ?? "").trim();
+      const password = String(body.password ?? "");
+      let loginOk = false;
+      const client = getDb();
+      if (client) {
+        await ensureSchema(client);
+        const res = await client.execute({
+          sql: "SELECT password_hash FROM admin_users WHERE username = ? LIMIT 1",
+          args: [username],
+        });
+        if (res.rows.length > 0) {
+          loginOk = verifyHashedSecret(password, String(res.rows[0].password_hash));
+        }
+      } else {
+        loginOk = safeEqual(username, DEFAULT_ADMIN_USER) && verifyHashedSecret(password, DEFAULT_PASS_HASH);
+      }
+      if (!loginOk) {
         recordFailedAttempt(ip);
         return jsonResponse({ error: "Invalid username or password" }, 401);
       }
       clearAttempts(ip);
-      const token = issueSessionToken(expectedUser);
-      return new Response(JSON.stringify({ ok: true, user: expectedUser, token }), {
+      const token = issueSessionToken(username);
+      return new Response(JSON.stringify({ ok: true, user: username, token }), {
         status: 200,
         headers: {
           "Content-Type": "application/json",
