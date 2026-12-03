@@ -687,6 +687,7 @@ function switchInstrument(inst: "piano" | "drum") {
   activeKeys.clear();
   btnTogglePlay.textContent = "Start";
   btnTogglePlay.classList.remove("is-playing");
+  updateRestartVisibility(false);
 
   if (hudTitle) {
     hudTitle.textContent = inst === "drum" ? "Drum Hero" : "Piano Hero";
@@ -1066,6 +1067,7 @@ fileInput.addEventListener("change", async () => {
 
 btnTogglePlay.addEventListener("click", async () => {
   stopDemo();
+  updateRestartVisibility(true);
   if (isCountingDown) {
     cancelCountdown();
     activeProvider.stop();
@@ -1103,6 +1105,7 @@ if (btnDemo) {
     cancelCountdown();
     closeEndOverlay();
     hasShownEndOverlay = false;
+    updateRestartVisibility(true);
     isPlaying = false;
     activeProvider.stop();
     engine.pause();
@@ -1123,6 +1126,11 @@ if (btnDemo) {
   });
 }
 
+function updateRestartVisibility(forceShow?: boolean) {
+  const show = forceShow ?? (isPlaying || isDemoPlaying || engine.currentTime > 0.05);
+  btnRestart.classList.toggle("hidden", !show);
+}
+
 btnRestart.addEventListener("click", () => {
   stopDemo();
   cancelCountdown();
@@ -1138,6 +1146,7 @@ btnRestart.addEventListener("click", () => {
   syncTimelineUI(0);
   btnTogglePlay.textContent = "Start";
   btnTogglePlay.classList.remove("is-playing");
+  updateRestartVisibility(false);
   forceRender = true;
   showToast("Game restarted.");
 });
