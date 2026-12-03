@@ -1183,6 +1183,9 @@ btnCloseLauncher.addEventListener("click", () => {
   navigateTo("/play", { inst: currentInstrument, song: s?.id ?? "" });
 });
 
+let adminPage = 0;
+const ADMIN_PAGE_SIZE = 20;
+
 function renderAdminList() {
   if (!adminList) return;
   adminList.innerHTML = "";
@@ -1190,7 +1193,13 @@ function renderAdminList() {
     adminList.innerHTML = `<div style="color:var(--text-muted);font-size:13px;padding:12px;">No songs found.</div>`;
     return;
   }
-  for (const s of songs) {
+  const totalPages = Math.max(1, Math.ceil(songs.length / ADMIN_PAGE_SIZE));
+  if (adminPage >= totalPages) adminPage = totalPages - 1;
+  if (adminPage < 0) adminPage = 0;
+  const start = adminPage * ADMIN_PAGE_SIZE;
+  const pageSongs = songs.slice(start, start + ADMIN_PAGE_SIZE);
+
+  for (const s of pageSongs) {
     const row = document.createElement("div");
     const tag = !s.tier ? "ⓘ Imported" : `Tier ${s.tier}`;
     row.style.cssText = "display:flex;gap:8px;align-items:center;padding:8px;border:1px solid var(--badge-border);border-radius:10px;background:var(--badge-bg);flex-wrap:wrap;";
@@ -1237,6 +1246,22 @@ function renderAdminList() {
       window.setTimeout(() => { saveBtn.textContent = "Save"; }, 1200);
     });
     adminList.appendChild(row);
+  }
+  if (totalPages > 1) {
+    const pager = document.createElement("div");
+    pager.style.cssText = "display:flex;justify-content:space-between;align-items:center;padding:8px 4px;font-size:12px;color:var(--text-muted);";
+    pager.innerHTML = `
+      <button type="button" class="subtle admin-prev" ${adminPage === 0 ? "disabled" : ""} style="padding:5px 12px;">← Prev</button>
+      <span>Page ${adminPage + 1} / ${totalPages} (${songs.length} songs)</span>
+      <button type="button" class="subtle admin-next" ${adminPage >= totalPages - 1 ? "disabled" : ""} style="padding:5px 12px;">Next →</button>
+    `;
+    pager.querySelector(".admin-prev")?.addEventListener("click", () => {
+      if (adminPage > 0) { adminPage--; renderAdminList(); }
+    });
+    pager.querySelector(".admin-next")?.addEventListener("click", () => {
+      if (adminPage < totalPages - 1) { adminPage++; renderAdminList(); }
+    });
+    adminList.appendChild(pager);
   }
 }
 
