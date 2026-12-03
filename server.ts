@@ -283,10 +283,13 @@ Bun.serve({
         const artist = String(body.artist ?? "").trim().slice(0, 120);
         const bpm = Math.max(20, Math.min(300, Number(body.bpm) || 120));
         if (!title) return jsonResponse({ error: "Title required" }, 400);
-        await db.execute({
+        const result = await db.execute({
           sql: "UPDATE songs SET title = ?, artist = ?, bpm = ? WHERE id = ?",
           args: [title, artist || "Community MIDI", bpm, id],
         });
+        if (result.rowsAffected === 0) {
+          return jsonResponse({ error: "Song not found" }, 404);
+        }
         return jsonResponse({ ok: true, id, title, artist, bpm });
       } catch (err) {
         console.error("PATCH /api/songs/:id error:", err);

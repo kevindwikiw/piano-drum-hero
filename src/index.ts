@@ -318,20 +318,43 @@ async function loadCommunitySongs() {
     const data = (await res.json()) as { songs?: import("./song/types").Song[] };
     if (!Array.isArray(data.songs) || data.songs.length === 0) return;
 
-    const existingIds = new Set(customSongs.map((s) => s.id));
-    let added = false;
-    for (const s of data.songs) {
-      if (!existingIds.has(s.id)) {
-        customSongs.push(s);
-        existingIds.add(s.id);
-        added = true;
+    const starterById = new Map<string, import("./song/types").Song>();
+    for (const s of [...STARTER_SONGS, ...STARTER_DRUM_SONGS, ...STARTER_GUITAR_SONGS]) {
+      starterById.set(s.id, s);
+    }
+    const customById = new Map(customSongs.map((s) => [s.id, s]));
+    let changed = false;
+    for (const remote of data.songs) {
+      const starter = starterById.get(remote.id);
+      if (starter) {
+        if (starter.title !== remote.title || starter.artist !== remote.artist || starter.bpm !== remote.bpm) {
+          starter.title = remote.title;
+          starter.artist = remote.artist;
+          starter.bpm = remote.bpm;
+          changed = true;
+        }
+        continue;
+      }
+      const existing = customById.get(remote.id);
+      if (existing) {
+        if (existing.title !== remote.title || existing.artist !== remote.artist || existing.bpm !== remote.bpm) {
+          existing.title = remote.title;
+          existing.artist = remote.artist;
+          existing.bpm = remote.bpm;
+          changed = true;
+        }
+      } else {
+        customSongs.push(remote);
+        customById.set(remote.id, remote);
+        changed = true;
       }
     }
-    if (added) {
+    if (changed) {
       songs = getSongsForInstrument(currentInstrument);
       const prevVal = selectSong.value;
       populateSongSelector();
       selectSong.value = prevVal;
+      updateSongButtonLabel();
     }
   } catch {
     // Offline or local dev without server.ts — localStorage still works seamlessly
