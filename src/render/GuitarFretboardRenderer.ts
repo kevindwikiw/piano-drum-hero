@@ -108,11 +108,22 @@ export class GuitarFretboardRenderer {
 
     const m = getBoardMetrics(width, height);
 
-    // 1. Acoustic spruce body & stage background
+    // 1. Theme-adaptive Acoustic/Electric Guitar body & stage background
     ctx.fillStyle = theme.stageBgHex;
     ctx.fillRect(0, 0, width, height);
 
-    // Warm acoustic guitar body silhouette on the right
+    const isManuscript = theme.id === "manuscript";
+    const isNeon = theme.id === "neon";
+    const isStudio = theme.id === "studio";
+
+    const bodyInner = isManuscript ? "#d9c29c" : isNeon ? "#181d36" : isStudio ? "#323842" : "#4a2c18";
+    const bodyOuter = isManuscript ? "#bfa376" : isNeon ? "#0e1120" : isStudio ? "#232830" : "#2d1a0e";
+    const neckTopC = isManuscript ? "#b58b59" : isNeon ? "#12172b" : isStudio ? "#272c34" : "#241813";
+    const neckMidC = isManuscript ? "#c49b68" : isNeon ? "#171d36" : isStudio ? "#2f353e" : "#2e1f18";
+    const neckBotC = isManuscript ? "#9e7545" : isNeon ? "#0e1224" : isStudio ? "#1f232a" : "#1e1410";
+    const accentRgba = isNeon ? "0, 210, 211" : isManuscript ? "138, 34, 41" : isStudio ? "212, 135, 86" : "212, 168, 83";
+    const fretTextColor = isManuscript ? "rgba(38, 31, 25, 0.72)" : "rgba(235, 214, 185, 0.55)";
+
     const bodyGrad = ctx.createRadialGradient(
       m.soundholeX,
       m.soundholeY,
@@ -121,8 +132,8 @@ export class GuitarFretboardRenderer {
       m.soundholeY,
       Math.max(width - m.neckRight, m.boardH) * 0.85
     );
-    bodyGrad.addColorStop(0, "#4a2c18");
-    bodyGrad.addColorStop(0.65, "#2d1a0e");
+    bodyGrad.addColorStop(0, bodyInner);
+    bodyGrad.addColorStop(0.65, bodyOuter);
     bodyGrad.addColorStop(1, theme.stageBgHex);
     ctx.fillStyle = bodyGrad;
     ctx.fillRect(m.neckRight - 10, 0, width - m.neckRight + 10, height);
@@ -130,36 +141,36 @@ export class GuitarFretboardRenderer {
     // Soundhole + rosette rings + acoustic hit ripple
     ctx.beginPath();
     ctx.arc(m.soundholeX, m.soundholeY, m.soundholeR, 0, Math.PI * 2);
-    ctx.fillStyle = "#0b0807";
+    ctx.fillStyle = isManuscript ? "#2c2118" : "#0b0807";
     ctx.fill();
     ctx.lineWidth = 4;
-    ctx.strokeStyle = "rgba(212, 168, 83, 0.45)";
+    ctx.strokeStyle = `rgba(${accentRgba}, 0.52)`;
     ctx.stroke();
 
     if (this.soundholePulse > 0.02) {
       ctx.beginPath();
       ctx.arc(m.soundholeX, m.soundholeY, m.soundholeR + (1 - this.soundholePulse) * 26, 0, Math.PI * 2);
-      ctx.strokeStyle = `rgba(212, 168, 83, ${0.55 * this.soundholePulse})`;
+      ctx.strokeStyle = `rgba(${accentRgba}, ${0.55 * this.soundholePulse})`;
       ctx.lineWidth = 2.5;
       ctx.stroke();
     }
 
-    // 2. Rosewood fretboard neck
+    // 2. Rosewood / Maple fretboard neck
     const neckGrad = ctx.createLinearGradient(0, m.neckTop, 0, m.neckBottom);
-    neckGrad.addColorStop(0, "#241813");
-    neckGrad.addColorStop(0.5, "#2e1f18");
-    neckGrad.addColorStop(1, "#1e1410");
+    neckGrad.addColorStop(0, neckTopC);
+    neckGrad.addColorStop(0.5, neckMidC);
+    neckGrad.addColorStop(1, neckBotC);
     ctx.fillStyle = neckGrad;
     ctx.fillRect(m.neckLeft, m.neckTop, m.boardW, m.boardH);
 
     // Ivory nut
-    ctx.fillStyle = "#efe6d6";
+    ctx.fillStyle = isManuscript ? "#faf6ee" : "#efe6d6";
     ctx.fillRect(m.neckLeft - 4, m.neckTop, 5, m.boardH);
 
     // Metallic fret wires + pearl inlays + fret numbers
     for (let f = 1; f <= FRET_COUNT; f++) {
       const fx = m.neckLeft + f * m.fretW;
-      ctx.strokeStyle = "rgba(226, 214, 194, 0.34)";
+      ctx.strokeStyle = isManuscript ? "rgba(48, 36, 22, 0.35)" : "rgba(226, 214, 194, 0.34)";
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.moveTo(fx, m.neckTop);
@@ -168,7 +179,7 @@ export class GuitarFretboardRenderer {
 
       const cx = fx - m.fretW * 0.5;
       if (INLAY_FRETS.has(f)) {
-        ctx.fillStyle = "rgba(242, 232, 214, 0.22)";
+        ctx.fillStyle = isManuscript ? "rgba(255, 250, 240, 0.55)" : "rgba(242, 232, 214, 0.22)";
         if (f === 12) {
           ctx.beginPath();
           ctx.arc(cx, m.neckTop + m.boardH * 0.3, 5.5, 0, Math.PI * 2);
@@ -181,7 +192,7 @@ export class GuitarFretboardRenderer {
         }
       }
 
-      ctx.fillStyle = "rgba(235, 214, 185, 0.55)";
+      ctx.fillStyle = fretTextColor;
       ctx.font = "600 11px -apple-system, sans-serif";
       ctx.textAlign = "center";
       ctx.fillText(String(f), cx, m.neckBottom + 18);
