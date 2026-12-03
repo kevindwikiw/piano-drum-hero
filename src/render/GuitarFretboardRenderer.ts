@@ -64,14 +64,18 @@ export function hitTestGuitarFretboard(
 
 export class GuitarFretboardRenderer {
   private stringVib = new Float32Array(6);
+  private soundholePulse = 0;
+  private lastRenderMs = 0;
 
   public triggerStringHit(stringIndex: number): void {
     if (stringIndex >= 0 && stringIndex < 6) {
       this.stringVib[stringIndex] = 1.0;
+      this.soundholePulse = Math.min(1, this.soundholePulse + 0.55);
     }
   }
 
   public hasActiveAnimations(): boolean {
+    if (this.soundholePulse > 0.02) return true;
     for (let i = 0; i < 6; i++) {
       if (this.stringVib[i] > 0.02) return true;
     }
@@ -90,8 +94,16 @@ export class GuitarFretboardRenderer {
     targetStringMap?: Map<number, number>
   ): void {
     ctx.save();
+    const nowMs = typeof performance !== "undefined" ? performance.now() : Date.now();
+    const dt = this.lastRenderMs === 0 ? 0.016 : Math.min(0.05, Math.max(0.001, (nowMs - this.lastRenderMs) / 1000));
+    this.lastRenderMs = nowMs;
+
+    const vibDecay = dt * 3.4;
     for (let i = 0; i < 6; i++) {
-      if (this.stringVib[i] > 0) this.stringVib[i] = Math.max(0, this.stringVib[i] - 0.06);
+      if (this.stringVib[i] > 0) this.stringVib[i] = Math.max(0, this.stringVib[i] - vibDecay);
+    }
+    if (this.soundholePulse > 0) {
+      this.soundholePulse = Math.max(0, this.soundholePulse - dt * 4.0);
     }
 
     const m = getBoardMetrics(width, height);
@@ -115,7 +127,7 @@ export class GuitarFretboardRenderer {
     ctx.fillStyle = bodyGrad;
     ctx.fillRect(m.neckRight - 10, 0, width - m.neckRight + 10, height);
 
-    // Soundhole + rosette rings
+    // Soundhole + rosette rings + acoustic hit ripple
     ctx.beginPath();
     ctx.arc(m.soundholeX, m.soundholeY, m.soundholeR, 0, Math.PI * 2);
     ctx.fillStyle = "#0b0807";
@@ -123,6 +135,14 @@ export class GuitarFretboardRenderer {
     ctx.lineWidth = 4;
     ctx.strokeStyle = "rgba(212, 168, 83, 0.45)";
     ctx.stroke();
+
+    if (this.soundholePulse > 0.02) {
+      ctx.beginPath();
+      ctx.arc(m.soundholeX, m.soundholeY, m.soundholeR + (1 - this.soundholePulse) * 26, 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(212, 168, 83, ${0.55 * this.soundholePulse})`;
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+    }
 
     // 2. Rosewood fretboard neck
     const neckGrad = ctx.createLinearGradient(0, m.neckTop, 0, m.neckBottom);

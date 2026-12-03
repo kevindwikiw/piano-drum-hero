@@ -65,6 +65,7 @@ const launcherTiers = document.getElementById("launcher-tiers") as HTMLDivElemen
 const launcherSongs = document.getElementById("launcher-songs") as HTMLDivElement;
 const rowHand = document.getElementById("row-hand") as HTMLElement | null;
 const rowFingering = document.getElementById("row-fingering") as HTMLElement | null;
+const rowView = document.getElementById("row-view") as HTMLElement | null;
 const hudTitle = document.querySelector(".hud-title") as HTMLElement | null;
 const selectMode = document.getElementById("select-mode") as HTMLSelectElement;
 const selectHand = document.getElementById("select-hand") as HTMLSelectElement;
@@ -818,6 +819,21 @@ function switchInstrument(inst: "piano" | "drum" | "guitar") {
   }
   if (rowFingering) {
     rowFingering.style.display = inst === "piano" ? "flex" : "none";
+  }
+  if (rowView) {
+    rowView.style.display = inst === "guitar" ? "none" : "flex";
+    const opts = selectView.options;
+    if (opts.length >= 3) {
+      if (inst === "drum") {
+        opts[0].text = "Drum Kit + Staff";
+        opts[1].text = "Drum Kit Only";
+        opts[2].text = "Percussion Staff";
+      } else {
+        opts[0].text = "Waterfall + Staff";
+        opts[1].text = "Waterfall Only";
+        opts[2].text = "Pure Sheet Music";
+      }
+    }
   }
   if (inst === "drum" && selectInput.value === "mic") {
     selectInput.value = "keyboard";
