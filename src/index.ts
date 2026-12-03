@@ -850,9 +850,11 @@ function switchInstrument(inst: "piano" | "drum" | "guitar") {
   engine.setHandMode(inst === "piano" ? (selectHand.value as HandPracticeMode) : "both");
   songs = getSongsForInstrument(inst);
   populateSongSelector();
+  selectSong.value = "0";
   currentSong = createPlayableSong(songs[0]);
   engine.setSong(currentSong);
   updateSongMidiRange();
+  updateSongButtonLabel();
   updateStageVisibility();
   lastPianoHash = -1;
   showToast(
