@@ -1,4 +1,4 @@
-import { midiToFreq } from "../core/notes";
+import { midiToFrequency } from "../core/notes";
 
 /**
  * Lightweight plucked acoustic guitar synthesizer for Listen/Demo & Fretboard tap.
@@ -31,7 +31,7 @@ export class AcousticGuitarSynth {
     const { ctx, out } = audio;
 
     const now = ctx.currentTime;
-    const freq = midiToFreq(midiNumber);
+    const freq = midiToFrequency(midiNumber);
     const amp = Math.max(0.05, Math.min(0.55, (velocity / 127) * 0.42));
     const decay = Math.max(0.25, durationSec + 0.35);
 
