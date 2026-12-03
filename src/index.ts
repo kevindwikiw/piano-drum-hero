@@ -8,6 +8,7 @@ import {
 } from "./guitar/guitarKit";
 import { AcousticGuitarSynth } from "./audio/guitarSynth";
 import { GuitarFretboardRenderer, hitTestGuitarFretboard } from "./render/GuitarFretboardRenderer";
+import { GuitarStaffRenderer } from "./render/GuitarStaffRenderer";
 import {
   DRUM_KEY_MAP,
   calculateDrumKitLayout,
@@ -174,6 +175,7 @@ const drumKitRenderer = new DrumKitRenderer();
 const drumSynth = new DrumSynth();
 const pianoSynth = new PianoSynth();
 const guitarRenderer = new GuitarFretboardRenderer();
+const guitarStaffRenderer = new GuitarStaffRenderer();
 const guitarSynth = new AcousticGuitarSynth();
 let cachedGuitarLanes: GuitarLaneRect[] = [];
 let cachedGuitarLanesW = 0;
@@ -774,7 +776,7 @@ function updateStageVisibility() {
   const isDrum = currentInstrument === "drum";
   const isGuitar = currentInstrument === "guitar";
   if (viewMode === "both") {
-    staffContainer.style.display = isGuitar ? "none" : "block";
+    staffContainer.style.display = "block";
     staffContainer.classList.remove("full-stage");
     canvas.style.display = isDrum || isGuitar ? "none" : "block";
     drumCanvas.style.display = isDrum ? "block" : "none";
@@ -788,12 +790,12 @@ function updateStageVisibility() {
     pianoCanvas.style.display = isDrum || isGuitar ? "none" : "block";
     guitarCanvas.style.display = isGuitar ? "block" : "none";
   } else {
-    staffContainer.style.display = isGuitar ? "none" : "block";
+    staffContainer.style.display = "block";
     staffContainer.classList.add("full-stage");
     canvas.style.display = "none";
     drumCanvas.style.display = "none";
     pianoCanvas.style.display = isDrum || isGuitar ? "none" : "block";
-    guitarCanvas.style.display = isGuitar ? "block" : "none";
+    guitarCanvas.style.display = "none";
   }
   forceRender = true;
 }
@@ -821,13 +823,17 @@ function switchInstrument(inst: "piano" | "drum" | "guitar") {
     rowFingering.style.display = inst === "piano" ? "flex" : "none";
   }
   if (rowView) {
-    rowView.style.display = inst === "guitar" ? "none" : "flex";
+    rowView.style.display = "flex";
     const opts = selectView.options;
     if (opts.length >= 3) {
       if (inst === "drum") {
         opts[0].text = "Drum Kit + Staff";
         opts[1].text = "Drum Kit Only";
         opts[2].text = "Percussion Staff";
+      } else if (inst === "guitar") {
+        opts[0].text = "Fretboard + Sheet";
+        opts[1].text = "Fretboard Only";
+        opts[2].text = "Pure Sheet Music";
       } else {
         opts[0].text = "Waterfall + Staff";
         opts[1].text = "Waterfall Only";
@@ -1713,6 +1719,17 @@ function gameLoop(now: number) {
     staffCtx.scale(dpr, dpr);
     if (currentInstrument === "drum") {
       drumStaffRenderer.render(
+        staffCtx,
+        songNotes,
+        curTime,
+        staffWidth,
+        staffHeight,
+        reusableTargetMidis,
+        currentSong.bpm || 120,
+        currentTheme
+      );
+    } else if (currentInstrument === "guitar") {
+      guitarStaffRenderer.render(
         staffCtx,
         songNotes,
         curTime,
