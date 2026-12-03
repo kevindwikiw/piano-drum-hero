@@ -63,7 +63,7 @@ export class DrumStaffRenderer {
       ctx.stroke();
     }
 
-    const pixelsPerSecond = isFullMode ? 175 : 150;
+    const pixelsPerSecond = isFullMode ? 230 : 200;
     const playheadX = isFullMode ? staffMarginLeft + 90 : staffMarginLeft + 60;
 
     ctx.save();
