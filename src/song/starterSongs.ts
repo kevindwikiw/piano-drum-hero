@@ -401,4 +401,34 @@ export const STARTER_SONGS: Song[] = [
       },
     ],
   },
+  (() => {
+    const beat = 60 / 96;
+    const rhPattern = [65, 69, 72, 71, 67, 71, 74, 72, 64, 67, 71, 69, 64, 67, 69, 67];
+    const lhRoots = [50, 43, 48, 45];
+    const rhNotes: { midiNumber: number; startTime: number; duration: number; hand: "right" }[] = [];
+    const lhNotes: { midiNumber: number; startTime: number; duration: number; hand: "left" }[] = [];
+    for (let bar = 0; bar < 24; bar++) {
+      const t0 = 0.6 + bar * 4 * beat;
+      const root = lhRoots[bar % lhRoots.length];
+      lhNotes.push({ midiNumber: root, startTime: t0, duration: beat * 1.8, hand: "left" });
+      lhNotes.push({ midiNumber: root + 7, startTime: t0 + 2 * beat, duration: beat * 1.8, hand: "left" });
+      for (let s = 0; s < 4; s++) {
+        const idx = (bar * 4 + s) % rhPattern.length;
+        rhNotes.push({ midiNumber: rhPattern[idx], startTime: t0 + s * beat, duration: beat * 0.85, hand: "right" });
+      }
+    }
+    return {
+      id: "piano-midnight-jazz",
+      title: "Midnight Jazz Ballad",
+      artist: "Piano Trainer (Jazz)",
+      bpm: 96,
+      duration: Math.ceil(0.6 + 24 * 4 * beat),
+      tier: 2,
+      tierLabel: "Tier 2 · Rising Virtuoso",
+      tracks: [
+        { name: "Right Hand (Jazz Melody)", notes: rhNotes },
+        { name: "Left Hand (Shell Bass)", notes: lhNotes },
+      ],
+    };
+  })(),
 ];

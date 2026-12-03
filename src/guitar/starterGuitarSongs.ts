@@ -163,4 +163,35 @@ export const STARTER_GUITAR_SONGS: Song[] = [
     tierLabel: "Tier 3 · Encore Boss",
     tracks: [{ name: "Guitar", notes: asturias.notes }],
   },
+  (() => {
+    // 64s Jazz ii-V-I-VI progression (Dm7 -> G7 -> Cmaj7 -> A7)
+    const prog = [
+      [50, 57, 60, 65], // Dm7
+      [43, 55, 59, 65], // G7
+      [48, 55, 59, 64], // Cmaj7
+      [45, 55, 61, 64], // A7
+    ];
+    const stepDur = 60 / 108;
+    const notes: { midiNumber: number; startTime: number; duration: number }[] = [];
+    for (let bar = 0; bar < 28; bar++) {
+      const chord = prog[bar % prog.length];
+      const barStart = 0.6 + bar * 4 * stepDur;
+      // Beat 1: full strum, Beat 2.5 & 4: upper arpeggio
+      chord.forEach((m, i) => notes.push({ midiNumber: m, startTime: barStart + i * 0.015, duration: stepDur * 1.4 }));
+      notes.push({ midiNumber: chord[2], startTime: barStart + 1.5 * stepDur, duration: stepDur * 0.8 });
+      notes.push({ midiNumber: chord[3], startTime: barStart + 2.5 * stepDur, duration: stepDur * 0.8 });
+      notes.push({ midiNumber: chord[1], startTime: barStart + 3.5 * stepDur, duration: stepDur * 0.5 });
+    }
+    return {
+      id: "guitar-jazz-ii-v-i",
+      title: "Jazz ii-V-I Standard",
+      artist: "Guitar Trainer (Jazz)",
+      bpm: 108,
+      duration: Math.ceil(0.6 + 28 * 4 * stepDur),
+      instrument: "guitar" as const,
+      tier: 2,
+      tierLabel: "Tier 2 · Rising Virtuoso",
+      tracks: [{ name: "Guitar", notes }],
+    };
+  })(),
 ];

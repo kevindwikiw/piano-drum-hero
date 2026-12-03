@@ -223,4 +223,25 @@ export const STARTER_DRUM_SONGS: Song[] = [
     tierLabel: "Tier 3 · Encore Boss",
     tracks: [{ name: "Drum Kit", isDrum: true, notes: sambaBoss.notes }],
   },
+  (() => {
+    const jazzSwing = buildPattern(120, 32, 16, (step, bar) => {
+      const hits: number[] = [];
+      if (step === 0 || step === 4 || step === 7 || step === 8 || step === 12 || step === 15) hits.push(51); // Ride swing
+      if (step === 4 || step === 12) hits.push(42); // Hi-hat chik on 2 & 4
+      if (step === 0 || (bar % 2 === 1 && step === 10)) hits.push(36); // Feather kick
+      if (step === 6 || (bar % 4 === 3 && step === 14)) hits.push(38); // Snare comping
+      return hits;
+    });
+    return {
+      id: "drum-jazz-swing-hihat",
+      title: "Jazz Swing & Hi-Hat",
+      artist: "Drum Trainer (Jazz Standard)",
+      bpm: 120,
+      duration: jazzSwing.duration,
+      instrument: "drum" as const,
+      tier: 2,
+      tierLabel: "Tier 2 · Rising Virtuoso",
+      tracks: [{ name: "Drum Kit", isDrum: true, notes: jazzSwing.notes }],
+    };
+  })(),
 ];
