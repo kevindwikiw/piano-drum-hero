@@ -323,13 +323,6 @@
       display: none;
     }
 
-    select:focus-visible,
-    button:focus-visible {
-      outline: 2px solid var(--accent);
-      outline-offset: 1px;
-      box-shadow: none;
-    }
-
     #btn-open-launcher {
       max-width: 240px;
       overflow: hidden;
@@ -342,15 +335,17 @@
       width: 100%;
       padding: 9px 12px;
       border-radius: 10px;
-      border: 1px solid var(--badge-border);
+      border: 1px solid var(--ctrl-border);
       background: var(--badge-bg);
       color: var(--text-primary);
       font-size: 13px;
       outline: none;
+      transition: border-color 150ms ease, box-shadow 150ms ease;
     }
 
     .launcher-search:focus {
-      border-color: var(--accent);
+      border-color: var(--brand-accent);
+      box-shadow: 0 0 0 3px var(--focus-ring);
     }
 
     /* Full-page /stage View (Folder-first -> Instrument -> Song) */
@@ -362,7 +357,7 @@
       align-items: center;
       justify-content: center;
       padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
-      background: var(--bg-canvas, #0b0d11);
+      background: var(--bg-base);
     }
 
     #launcher-overlay.hidden {
@@ -430,7 +425,7 @@
       gap: 4px;
       padding: 3px;
       border-radius: 10px;
-      background: rgba(255, 255, 255, 0.03);
+      background: var(--badge-bg);
       border: 1px solid var(--badge-border);
     }
 
@@ -447,11 +442,12 @@
       font-size: 13px;
       font-weight: 600;
       cursor: pointer;
-      transition: background 140ms cubic-bezier(0.2, 0, 0, 1), color 140ms ease, transform 100ms ease;
-    }
-
-    .inst-tab:hover {
-      color: var(--text-primary);
+      box-shadow: none;
+      transition:
+        background-color 160ms var(--ease-out),
+        color 150ms ease,
+        border-color 150ms ease,
+        transform 120ms var(--ease-out);
     }
 
     .inst-tab:active,
@@ -461,10 +457,10 @@
     }
 
     .inst-tab.active {
-      background: var(--badge-bg);
+      background: var(--ctrl-bg);
       color: var(--text-primary);
-      border-color: rgba(255, 255, 255, 0.12);
-      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+      border-color: var(--ctrl-border);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.06);
     }
 
     .launcher-tiers {
@@ -482,17 +478,19 @@
       font-size: 12px;
       font-weight: 600;
       cursor: pointer;
-      transition: all 140ms ease;
-    }
-
-    .tier-tab:hover {
-      color: var(--text-primary);
+      box-shadow: none;
+      transition:
+        background-color 160ms var(--ease-out),
+        color 150ms ease,
+        border-color 150ms ease,
+        transform 120ms var(--ease-out);
     }
 
     .tier-tab.active {
-      background: var(--accent);
-      color: #111318;
-      border-color: var(--accent);
+      background: var(--btn-primary-bg);
+      color: var(--btn-primary-text);
+      border-color: var(--btn-primary-border);
+      box-shadow: var(--btn-primary-shadow);
     }
 
     .launcher-songs {
@@ -502,7 +500,7 @@
       overflow-y: auto;
       padding-right: 4px;
       scrollbar-width: thin;
-      scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
+      scrollbar-color: rgba(158, 144, 128, 0.28) transparent;
     }
 
     .song-card {
@@ -516,21 +514,33 @@
       box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
       text-align: left;
       cursor: pointer;
-      animation: cardEnter 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+      animation: cardEnter 200ms var(--ease-out) both;
       animation-delay: calc(min(var(--i, 0), 8) * 22ms);
-      transition: transform 140ms ease, border-color 140ms ease, background 140ms ease, box-shadow 140ms ease;
+      transition:
+        transform 160ms var(--ease-out),
+        border-color 150ms ease,
+        background-color 150ms ease,
+        box-shadow 150ms ease;
     }
 
-    .song-card:hover {
-      transform: translateY(-2px);
-      border-color: var(--accent);
-      background: rgba(255, 255, 255, 0.06);
-      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    @media (hover: hover) and (pointer: fine) {
+      .inst-tab:hover:not(.active),
+      .tier-tab:hover:not(.active) {
+        color: var(--text-primary);
+        background: var(--btn-subtle-hover-bg);
+      }
+
+      .song-card:hover {
+        transform: translateY(-2px);
+        border-color: var(--ctrl-hover-border);
+        background: var(--ctrl-hover-bg);
+        box-shadow: 0 8px 20px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      }
     }
 
     .song-card.active {
-      border-color: var(--accent);
-      box-shadow: inset 0 0 0 1px var(--accent);
+      border-color: var(--brand-accent);
+      box-shadow: inset 0 0 0 1px var(--brand-accent);
     }
 
     .song-card-badge {
@@ -542,7 +552,7 @@
       font-weight: 800;
       letter-spacing: 0.06em;
       background: rgba(212, 168, 83, 0.16);
-      color: var(--accent);
+      color: var(--brand-accent);
       border: 1px solid rgba(212, 168, 83, 0.35);
     }
 
@@ -615,14 +625,10 @@
       display: flex;
       flex-direction: column;
       align-items: center;
-      padding: 2px 10px;
-      width: 60px;
+      padding: 2px 12px;
+      min-width: 62px;
       flex-shrink: 0;
       position: relative;
-    }
-
-    .stat-badge:nth-child(3) {
-      width: 92px;
     }
 
     .stat-badge + .stat-badge::before {
@@ -636,7 +642,8 @@
     }
 
     .stat-badge.highlight {
-      width: 172px;
+      min-width: 184px;
+      padding: 2px 14px;
     }
 
     .stat-badge.highlight .stat-value {
@@ -789,7 +796,7 @@
       box-shadow: var(--btn-primary-shadow);
       color: var(--btn-primary-text);
       font-weight: 700;
-      min-width: 82px;
+      min-width: 90px;
       text-align: center;
     }
 
@@ -808,6 +815,32 @@
       background: var(--btn-subtle-bg);
       border: 1px solid var(--btn-subtle-border);
       color: var(--btn-subtle-text);
+    }
+
+    #btn-demo {
+      min-width: 82px;
+      text-align: center;
+    }
+
+    #btn-demo.is-playing {
+      background: var(--badge-bg);
+      color: var(--stat-target);
+      border-color: var(--badge-highlight-border);
+      box-shadow: inset 0 0 0 1px var(--badge-highlight-border);
+    }
+
+    .btn-label {
+      display: inline-block;
+      transition:
+        opacity 130ms var(--ease-out),
+        filter 130ms var(--ease-out),
+        transform 130ms var(--ease-out);
+    }
+
+    .btn-label.morphing {
+      opacity: 0.45;
+      filter: blur(2px);
+      transform: scale(0.96);
     }
 
     /* Drop Zone Banner */
@@ -835,7 +868,7 @@
       color: var(--text-muted);
     }
 
-    /* Sleek Timeline Scrubber Bar */
+    /* Sleek Timeline & Rewind Transport Bar */
     #timeline-bar {
       display: flex;
       align-items: center;
@@ -845,6 +878,47 @@
       border-bottom: 1px solid var(--hud-border);
       z-index: 18;
       flex-shrink: 0;
+    }
+
+    .timeline-restart {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      height: 22px;
+      padding: 0 8px;
+      border-radius: 6px;
+      background: var(--btn-subtle-bg);
+      border: 1px solid var(--btn-subtle-border);
+      color: var(--text-primary);
+      font-size: 11px;
+      font-weight: 600;
+      box-shadow: none;
+      flex-shrink: 0;
+      transition:
+        opacity 160ms var(--ease-out),
+        transform 120ms var(--ease-out),
+        background-color 150ms ease,
+        border-color 150ms ease;
+    }
+
+    .timeline-restart svg {
+      width: 12px;
+      height: 12px;
+      flex-shrink: 0;
+    }
+
+    .timeline-restart:disabled {
+      opacity: 0.34;
+      cursor: default;
+      pointer-events: none;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      .timeline-restart:hover:not(:disabled) {
+        background: var(--btn-subtle-hover-bg);
+        border-color: var(--ctrl-hover-border);
+      }
     }
 
     .timeline-time {
@@ -1211,11 +1285,18 @@
         min-width: 66px;
       }
       .stat-badge {
-        width: 52px;
-        padding: 2px 6px;
+        min-width: 52px;
+        padding: 2px 8px;
       }
-      .stat-badge:nth-child(3) {
-        width: 82px;
+      .stat-badge.highlight {
+        min-width: 140px;
+        padding: 2px 10px;
+      }
+      .timeline-restart-text {
+        display: none;
+      }
+      .timeline-restart {
+        padding: 0 6px;
       }
       #piano-canvas {
         height: 104px;
@@ -1226,11 +1307,15 @@
     }
 
     @media (prefers-reduced-motion: reduce) {
-      select, button, #timeline-slider::-webkit-slider-thumb {
-        transition: background-color 150ms ease, border-color 150ms ease, filter 150ms ease;
+      select, button, #timeline-slider::-webkit-slider-thumb, .btn-label {
+        transition: background-color 150ms ease, border-color 150ms ease, opacity 150ms ease;
+        filter: none;
       }
-      select:active, button:active, button.primary:active, #timeline-slider:hover::-webkit-slider-thumb {
+      select:active, button:active, button.primary:active, #timeline-slider:hover::-webkit-slider-thumb, .inst-tab:active, .tier-tab:active, .song-card:active, .song-card:hover {
         transform: none;
+      }
+      .launcher-card, .song-card {
+        animation: none;
       }
       .settings-popover, #countdown-overlay, .countdown-pill, #end-overlay, .end-card {
         transition: opacity 180ms ease;
@@ -1274,10 +1359,6 @@
       <div class="stat-badge">
         <span class="stat-label">Combo</span>
         <span class="stat-value" id="hud-combo">0</span>
-      </div>
-      <div class="stat-badge">
-        <span class="stat-label">Time</span>
-        <span class="stat-value" id="hud-time">0:00 / 0:00</span>
       </div>
       <div class="stat-badge highlight">
         <span class="stat-label">Target</span>
@@ -1344,13 +1425,19 @@
         </div>
       </div>
 
-      <button id="btn-demo" class="subtle" style="min-width: 68px; text-align: center;">Listen</button>
-      <button id="btn-restart" class="subtle hidden" style="display: none;">Restart</button>
-      <button id="btn-toggle-play" class="primary">Start</button>
+      <button id="btn-demo" class="subtle"><span class="btn-label">Listen</span></button>
+      <button id="btn-toggle-play" class="primary"><span class="btn-label">Start</span></button>
     </div>
   </div>
 
   <div id="timeline-bar">
+    <button type="button" id="btn-restart" class="timeline-restart" title="Restart from 0:00" aria-label="Restart from 0:00" disabled>
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M2.5 8a5.5 5.5 0 1 0 1.45-3.7"/>
+        <path d="M2.5 2v2.7h2.7"/>
+      </svg>
+      <span class="timeline-restart-text">Restart</span>
+    </button>
     <span class="timeline-time" id="timeline-cur">0:00</span>
     <input type="range" id="timeline-slider" min="0" max="16" step="0.05" value="0" aria-label="Song Timeline" />
     <span class="timeline-time end" id="timeline-total">0:00</span>

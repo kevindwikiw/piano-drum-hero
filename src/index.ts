@@ -72,7 +72,7 @@ const btnSettings = document.getElementById("btn-settings") as HTMLButtonElement
 const settingsPopover = document.getElementById("settings-popover") as HTMLElement | null;
 const hudScore = document.getElementById("hud-score") as HTMLElement;
 const hudCombo = document.getElementById("hud-combo") as HTMLElement;
-const hudTime = document.getElementById("hud-time") as HTMLElement;
+const hudTime = document.getElementById("hud-time") as HTMLElement | null;
 const hudTarget = document.getElementById("hud-target") as HTMLElement;
 const statusToast = document.getElementById("status-toast") as HTMLElement;
 const dropzone = document.getElementById("dropzone") as HTMLElement;
@@ -519,14 +519,79 @@ function showToast(msg: string) {
   statusToast.textContent = msg;
 }
 
+const labelSwapTimers = new WeakMap<HTMLElement, number>();
+const btnLastTargetLabel = new WeakMap<HTMLElement, string>();
+
+function setButtonLabel(btn: HTMLButtonElement | null, nextText: string) {
+  if (!btn) return;
+  if (btnLastTargetLabel.get(btn) === nextText) return;
+  btnLastTargetLabel.set(btn, nextText);
+
+  const labelEl = btn.querySelector<HTMLElement>(".btn-label");
+  if (!labelEl) {
+    btn.textContent = nextText;
+    return;
+  }
+  if (labelEl.textContent === nextText) return;
+
+  const prevTimer = labelSwapTimers.get(btn);
+  if (prevTimer !== undefined) {
+    window.clearTimeout(prevTimer);
+  }
+
+  const reducedMotion =
+    typeof window !== "undefined" &&
+    window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+
+  if (reducedMotion) {
+    labelEl.classList.remove("morphing");
+    labelEl.textContent = nextText;
+    return;
+  }
+
+  labelEl.classList.add("morphing");
+  const timerId = window.setTimeout(() => {
+    labelEl.textContent = nextText;
+    labelEl.classList.remove("morphing");
+    labelSwapTimers.delete(btn);
+  }, 75);
+  labelSwapTimers.set(btn, timerId);
+}
+
+function syncTransportUI(timeOverride?: number) {
+  const cur = timeOverride ?? engine.getCurrentTime();
+  const atEnd = cachedSongDuration > 0 && cur >= cachedSongDuration - 0.05;
+  const hasProgress = cur > 0.05;
+
+  const canRestart = isPlaying || isCountingDown || isDemoPlaying || hasProgress;
+  if (btnRestart.disabled === canRestart) {
+    btnRestart.disabled = !canRestart;
+  }
+
+  setButtonLabel(btnDemo, isDemoPlaying ? "Stop" : "Listen");
+  if (btnDemo) {
+    btnDemo.classList.toggle("is-playing", isDemoPlaying);
+  }
+
+  let playLabel = "Start";
+  if (isCountingDown) {
+    playLabel = "Cancel";
+  } else if (isPlaying) {
+    playLabel = "Pause";
+  } else if (atEnd) {
+    playLabel = "Replay";
+  } else if (hasProgress && !isDemoPlaying) {
+    playLabel = "Resume";
+  }
+  setButtonLabel(btnTogglePlay, playLabel);
+  btnTogglePlay.classList.toggle("is-playing", isPlaying || isCountingDown);
+}
+
 function stopDemo() {
   if (!isDemoPlaying) return;
   isDemoPlaying = false;
   pianoSynth.stopAll();
-  if (btnDemo) {
-    btnDemo.textContent = "Listen";
-    btnDemo.classList.remove("is-playing");
-  }
+  syncTransportUI();
 }
 
 function cancelCountdown() {
@@ -575,8 +640,7 @@ async function beginPlayback(withCountdown: boolean) {
 
   if (!withCountdown) {
     isPlaying = true;
-    btnTogglePlay.textContent = "Pause";
-    btnTogglePlay.classList.add("is-playing");
+    syncTransportUI();
     await setupInputProvider();
     engine.start();
     lastTimestamp = 0;
@@ -584,8 +648,7 @@ async function beginPlayback(withCountdown: boolean) {
   }
 
   isCountingDown = true;
-  btnTogglePlay.textContent = "Cancel";
-  btnTogglePlay.classList.add("is-playing");
+  syncTransportUI();
   await setupInputProvider();
   if (!isCountingDown) return;
 
@@ -597,8 +660,7 @@ async function beginPlayback(withCountdown: boolean) {
     window.setTimeout(() => {
       isCountingDown = false;
       isPlaying = true;
-      btnTogglePlay.textContent = "Pause";
-      btnTogglePlay.classList.add("is-playing");
+      syncTransportUI();
       engine.start();
       lastTimestamp = 0;
       showCountdownStep("Play", currentSong.title, true);
@@ -685,9 +747,7 @@ function switchInstrument(inst: "piano" | "drum") {
   activeProvider.stop();
   engine.pause();
   activeKeys.clear();
-  btnTogglePlay.textContent = "Start";
-  btnTogglePlay.classList.remove("is-playing");
-  updateRestartVisibility(false);
+  syncTransportUI(0);
 
   if (hudTitle) {
     hudTitle.textContent = inst === "drum" ? "Drum Hero" : "Piano Hero";
@@ -901,6 +961,7 @@ selectSong.addEventListener("change", async () => {
   currentSong = createPlayableSong(chosen);
   engine.setSong(currentSong);
   updateSongMidiRange();
+  syncTransportUI(0);
   showToast(`Loaded song: ${currentSong.title}`);
 });
 
@@ -1066,32 +1127,33 @@ fileInput.addEventListener("change", async () => {
 });
 
 btnTogglePlay.addEventListener("click", async () => {
+  const wasDemoPlaying = isDemoPlaying;
   stopDemo();
-  updateRestartVisibility(true);
   if (isCountingDown) {
     cancelCountdown();
     activeProvider.stop();
-    btnTogglePlay.textContent = "Start";
-    btnTogglePlay.classList.remove("is-playing");
+    syncTransportUI();
     return;
   }
 
   if (!isPlaying) {
-    const isFreshStart = engine.getCurrentTime() <= 0.05;
-    if (hasShownEndOverlay && engine.getCurrentTime() >= cachedSongDuration) {
+    const cur = engine.getCurrentTime();
+    const atEnd = cachedSongDuration > 0 && cur >= cachedSongDuration - 0.05;
+    if (atEnd) {
       engine.reset();
       activeKeys.clear();
+      syncTimelineUI(0);
       forceRender = true;
       await beginPlayback(true);
     } else {
+      const isFreshStart = cur <= 0.05 && !wasDemoPlaying;
       await beginPlayback(isFreshStart);
     }
   } else {
     isPlaying = false;
-    btnTogglePlay.textContent = "Resume";
-    btnTogglePlay.classList.remove("is-playing");
     activeProvider.stop();
     engine.pause();
+    syncTransportUI();
   }
 });
 
@@ -1105,32 +1167,21 @@ if (btnDemo) {
     cancelCountdown();
     closeEndOverlay();
     hasShownEndOverlay = false;
-    updateRestartVisibility(true);
     isPlaying = false;
     activeProvider.stop();
     engine.pause();
-    btnTogglePlay.textContent = "Start";
-    btnTogglePlay.classList.remove("is-playing");
 
-    if (engine.getCurrentTime() >= cachedSongDuration) {
+    if (engine.getCurrentTime() >= cachedSongDuration - 0.05) {
       engine.reset();
       syncTimelineUI(0);
     }
     demoPrevTime = engine.getCurrentTime() - 0.001;
     isDemoPlaying = true;
     lastTimestamp = 0;
-    btnDemo.textContent = "Stop";
-    btnDemo.classList.add("is-playing");
+    syncTransportUI();
     forceRender = true;
     showToast(`Listening: ${currentSong.title}`);
   });
-}
-
-function updateRestartVisibility(forceShow?: boolean) {
-  const show = forceShow ?? (isPlaying || isDemoPlaying || parseFloat(timelineSlider.value) > 0.05);
-  btnRestart.disabled = !show;
-  btnRestart.style.opacity = show ? "1" : "0.38";
-  btnRestart.style.pointerEvents = show ? "auto" : "none";
 }
 
 btnRestart.addEventListener("click", () => {
@@ -1146,11 +1197,17 @@ btnRestart.addEventListener("click", () => {
   persistentHandGuides.left = null;
   persistentHandGuides.right = null;
   syncTimelineUI(0);
-  btnTogglePlay.textContent = "Start";
-  btnTogglePlay.classList.remove("is-playing");
-  updateRestartVisibility(false);
+  syncTransportUI(0);
   forceRender = true;
-  showToast("Game restarted.");
+  showToast("Reset to 0:00 — ready to play!");
+});
+
+timelineSlider.addEventListener("pointerdown", (e) => {
+  try {
+    timelineSlider.setPointerCapture(e.pointerId);
+  } catch {
+    // ignore if synthetic event
+  }
 });
 
 timelineSlider.addEventListener("input", () => {
@@ -1165,6 +1222,7 @@ timelineSlider.addEventListener("input", () => {
   persistentHandGuides.left = null;
   persistentHandGuides.right = null;
   syncTimelineUI(targetTime);
+  syncTransportUI(targetTime);
   forceRender = true;
 });
 
@@ -1278,12 +1336,6 @@ function gameLoop(now: number) {
     !hasParticles
   ) {
     requestAnimationFrame(gameLoop);
-
-if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
-  window.addEventListener("load", () => {
-    void navigator.serviceWorker.register("/sw.js").catch(() => {});
-  });
-}
     return;
   }
   forceRender = false;
@@ -1573,14 +1625,17 @@ if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
     lastHudCombo = comboStr;
     hudCombo.textContent = comboStr;
   }
-  const timeStr = `${formatTime(Math.min(curTime, cachedSongDuration))} / ${formatTime(cachedSongDuration)}`;
-  if (timeStr !== lastHudTime) {
-    lastHudTime = timeStr;
-    hudTime.textContent = timeStr;
+  if (hudTime) {
+    const timeStr = `${formatTime(Math.min(curTime, cachedSongDuration))} / ${formatTime(cachedSongDuration)}`;
+    if (timeStr !== lastHudTime) {
+      lastHudTime = timeStr;
+      hudTime.textContent = timeStr;
+    }
   }
   if (!isScrubbing && Math.abs(curTime - lastTimelineSynced) >= 0.08) {
     lastTimelineSynced = curTime;
     syncTimelineUI(curTime);
+    syncTransportUI(curTime);
   }
   let targetStr = "Done!";
   if (currentInstrument === "drum") {
@@ -1620,20 +1675,14 @@ if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
     isPlaying = false;
     activeProvider.stop();
     engine.pause();
-    btnTogglePlay.textContent = "Start";
-    btnTogglePlay.classList.remove("is-playing");
+    syncTransportUI(curTime);
     openEndOverlay(songNotes.length);
   }
 
   requestAnimationFrame(gameLoop);
-
-if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
-  window.addEventListener("load", () => {
-    void navigator.serviceWorker.register("/sw.js").catch(() => {});
-  });
-}
 }
 
+syncTransportUI(0);
 requestAnimationFrame(gameLoop);
 
 if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
