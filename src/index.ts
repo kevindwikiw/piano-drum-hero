@@ -1185,7 +1185,7 @@ btnCloseLauncher.addEventListener("click", () => {
 });
 
 let adminPage = 0;
-const ADMIN_PAGE_SIZE = 20;
+const ADMIN_PAGE_SIZE = 10;
 
 function renderAdminList() {
   if (!adminList) return;
@@ -1248,7 +1248,7 @@ function renderAdminList() {
     });
     adminList.appendChild(row);
   }
-  if (totalPages > 1) {
+  if (songs.length > 0) {
     const pager = document.createElement("div");
     pager.style.cssText = "display:flex;justify-content:space-between;align-items:center;padding:8px 4px;font-size:12px;color:var(--text-muted);";
     pager.innerHTML = `
