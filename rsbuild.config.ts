@@ -10,4 +10,9 @@ export default defineConfig({
       index: "./src/index.ts",
     },
   },
+  server: {
+    proxy: {
+      "/api": "http://localhost:8080",
+    },
+  },
 });
