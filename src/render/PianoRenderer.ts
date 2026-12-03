@@ -168,6 +168,22 @@ export function computeTargetFingerXs(
     }
   }
 
+  // 4. Prevent idle fingers from stacking on active fingers or adjacent idle fingers
+  const minGap = fingerStep * 0.35;
+  for (let pass = 0; pass < 2; pass++) {
+    for (let f = 2; f <= 5; f++) {
+      const prev = f - 1;
+      const diff = (fingerX[f] - fingerX[prev]) * dir;
+      if (diff < minGap) {
+        if (!fingerToMidi?.has(f)) {
+          fingerX[f] = fingerX[prev] + minGap * dir;
+        } else if (!fingerToMidi?.has(prev)) {
+          fingerX[prev] = fingerX[f] - minGap * dir;
+        }
+      }
+    }
+  }
+
   return fingerX;
 }
 
