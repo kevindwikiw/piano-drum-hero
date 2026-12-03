@@ -421,7 +421,7 @@
 
     .launcher-instruments {
       display: grid;
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: repeat(3, 1fr);
       gap: 4px;
       padding: 3px;
       border-radius: 10px;
@@ -1352,6 +1352,7 @@
       <select id="select-instrument" aria-label="Instrument">
         <option value="piano">Piano</option>
         <option value="drum">Drum</option>
+        <option value="guitar">Guitar</option>
       </select>
       <select id="select-song" aria-label="Song"></select>
       <button type="button" id="btn-open-launcher" class="btn-secondary" title="Choose Song &amp; Tier">[Lv.1] Ode to Joy ▾</button>
@@ -1463,6 +1464,7 @@
       <div class="launcher-instruments" id="launcher-instruments">
         <button type="button" class="inst-tab active" data-inst="piano">🎹 Piano</button>
         <button type="button" class="inst-tab" data-inst="drum">🥁 Drum</button>
+        <button type="button" class="inst-tab" data-inst="guitar">🎸 Guitar</button>
       </div>
       <input type="search" id="launcher-search" class="launcher-search" placeholder="Search title or artist..." aria-label="Search songs" />
       <div class="launcher-songs" id="launcher-songs"></div>
@@ -1476,6 +1478,7 @@
     <canvas id="game-canvas"></canvas>
     <canvas id="drum-canvas"></canvas>
     <canvas id="piano-canvas"></canvas>
+    <canvas id="guitar-canvas" style="display:none; width:100%; height:156px; flex-shrink:0; touch-action:none;"></canvas>
     <div id="status-toast">Ready. Connect piano via mic or USB, then click Start!</div>
 
     <div id="countdown-overlay" aria-live="polite">

@@ -1,5 +1,13 @@
 import { STARTER_SONGS } from "./song/starterSongs";
 import { STARTER_DRUM_SONGS } from "./drum/starterDrumSongs";
+import { STARTER_GUITAR_SONGS } from "./guitar/starterGuitarSongs";
+import {
+  calculateGuitarLanePositions,
+  mapMidiToGuitarStringFret,
+  type GuitarLaneRect,
+} from "./guitar/guitarKit";
+import { AcousticGuitarSynth } from "./audio/guitarSynth";
+import { GuitarFretboardRenderer, hitTestGuitarFretboard } from "./render/GuitarFretboardRenderer";
 import {
   DRUM_KEY_MAP,
   calculateDrumKitLayout,
@@ -41,6 +49,8 @@ const pianoCanvas = document.getElementById("piano-canvas") as HTMLCanvasElement
 const pianoCtx = (pianoCanvas.getContext("2d", { alpha: false }) || pianoCanvas.getContext("2d"))!;
 const drumCanvas = document.getElementById("drum-canvas") as HTMLCanvasElement;
 const drumCtx = (drumCanvas.getContext("2d", { alpha: false }) || drumCanvas.getContext("2d"))!;
+const guitarCanvas = document.getElementById("guitar-canvas") as HTMLCanvasElement;
+const guitarCtx = (guitarCanvas.getContext("2d", { alpha: false }) || guitarCanvas.getContext("2d"))!;
 const staffCanvas = document.getElementById("staff-canvas") as HTMLCanvasElement;
 const staffCtx = (staffCanvas.getContext("2d", { alpha: false }) || staffCanvas.getContext("2d"))!;
 const staffContainer = document.getElementById("staff-container") as HTMLElement;
@@ -110,6 +120,9 @@ if (selectFingering) {
 // Helper to create playable song with hand partitioning & ergonomic fingering (1-5) for Piano,
 // or normalized 7-lane General MIDI percussion tracks for Drum.
 function createPlayableSong(baseSong: import("./song/types").Song) {
+  if (currentInstrument === "guitar" || baseSong.instrument === "guitar") {
+    return { ...baseSong, instrument: "guitar" as const };
+  }
   if (currentInstrument === "drum" || baseSong.instrument === "drum") {
     const drumTracks = baseSong.tracks.filter((t) => t.isDrum);
     const sourceTracks = drumTracks.length > 0 ? drumTracks : baseSong.tracks;
@@ -131,18 +144,22 @@ function createPlayableSong(baseSong: import("./song/types").Song) {
 }
 
 // State
-let currentInstrument: "piano" | "drum" = "piano";
+let currentInstrument: "piano" | "drum" | "guitar" = "piano";
 let customSongs = loadCustomSongs();
 let songs = [...STARTER_SONGS, ...customSongs];
 let currentSong = createPlayableSong(songs[0]);
 const engine = new GameEngine(currentSong, { mode: "wait", handMode: "both" });
 
-function getSongsForInstrument(inst: "piano" | "drum"): import("./song/types").Song[] {
+function getSongsForInstrument(inst: "piano" | "drum" | "guitar"): import("./song/types").Song[] {
+  if (inst === "guitar") {
+    const customGuitars = customSongs.filter((s) => s.instrument === "guitar");
+    return [...STARTER_GUITAR_SONGS, ...customGuitars];
+  }
   if (inst === "drum") {
     const customDrums = customSongs.filter((s) => s.instrument === "drum" || s.tracks.some((t) => t.isDrum));
     return [...STARTER_DRUM_SONGS, ...customDrums];
   }
-  const customPianos = customSongs.filter((s) => s.instrument !== "drum");
+  const customPianos = customSongs.filter((s) => s.instrument !== "drum" && s.instrument !== "guitar");
   return [...STARTER_SONGS, ...customPianos];
 }
 
@@ -155,6 +172,10 @@ const pianoRenderer = new PianoRenderer();
 const drumKitRenderer = new DrumKitRenderer();
 const drumSynth = new DrumSynth();
 const pianoSynth = new PianoSynth();
+const guitarRenderer = new GuitarFretboardRenderer();
+const guitarSynth = new AcousticGuitarSynth();
+let cachedGuitarLanes: GuitarLaneRect[] = [];
+let cachedGuitarLanesW = 0;
 const waterfallRenderer = new WaterfallRenderer();
 const staffRenderer = new StaffRenderer();
 const drumStaffRenderer = new DrumStaffRenderer();
@@ -444,6 +465,21 @@ function bindInstrumentPointerEvents(targetCanvas: HTMLCanvasElement) {
 bindInstrumentPointerEvents(pianoCanvas);
 bindInstrumentPointerEvents(drumCanvas);
 
+guitarCanvas.addEventListener("pointerdown", (e) => {
+  const rect = guitarCanvas.getBoundingClientRect();
+  const midi = hitTestGuitarFretboard(e.clientX - rect.left, e.clientY - rect.top, rect.width, rect.height);
+  if (midi !== null) {
+    activeKeys.add(midi);
+    forceRender = true;
+    guitarSynth.playNote(midi, 0.55, 96);
+    handleNoteStrike(midi);
+    window.setTimeout(() => {
+      activeKeys.delete(midi);
+      forceRender = true;
+    }, 220);
+  }
+});
+
 window.addEventListener("keydown", (e) => {
   const key = e.key.toLowerCase();
   if (currentInstrument === "drum") {
@@ -714,30 +750,34 @@ async function setupInputProvider() {
 
 function updateStageVisibility() {
   const isDrum = currentInstrument === "drum";
+  const isGuitar = currentInstrument === "guitar";
   if (viewMode === "both") {
-    staffContainer.style.display = "block";
+    staffContainer.style.display = isGuitar ? "none" : "block";
     staffContainer.classList.remove("full-stage");
     canvas.style.display = isDrum ? "none" : "block";
     drumCanvas.style.display = isDrum ? "block" : "none";
-    pianoCanvas.style.display = isDrum ? "none" : "block";
+    pianoCanvas.style.display = isDrum || isGuitar ? "none" : "block";
+    guitarCanvas.style.display = isGuitar ? "block" : "none";
   } else if (viewMode === "waterfall") {
     staffContainer.style.display = "none";
     staffContainer.classList.remove("full-stage");
     canvas.style.display = isDrum ? "none" : "block";
     drumCanvas.style.display = isDrum ? "block" : "none";
-    pianoCanvas.style.display = isDrum ? "none" : "block";
+    pianoCanvas.style.display = isDrum || isGuitar ? "none" : "block";
+    guitarCanvas.style.display = isGuitar ? "block" : "none";
   } else {
     staffContainer.style.display = "block";
     staffContainer.classList.add("full-stage");
     canvas.style.display = "none";
     drumCanvas.style.display = "none";
-    pianoCanvas.style.display = isDrum ? "none" : "block";
+    pianoCanvas.style.display = isDrum || isGuitar ? "none" : "block";
+    guitarCanvas.style.display = isGuitar ? "block" : "none";
   }
   forceRender = true;
 }
 
 // UI Event Handlers
-function switchInstrument(inst: "piano" | "drum") {
+function switchInstrument(inst: "piano" | "drum" | "guitar") {
   currentInstrument = inst;
   stopDemo();
   cancelCountdown();
@@ -750,19 +790,21 @@ function switchInstrument(inst: "piano" | "drum") {
   syncTransportUI(0);
 
   if (hudTitle) {
-    hudTitle.textContent = inst === "drum" ? "Drum Hero" : "Piano Hero";
+    hudTitle.textContent = inst === "drum" ? "Drum Hero" : inst === "guitar" ? "Guitar Hero" : "Piano Hero";
   }
   if (rowHand) {
-    rowHand.style.display = inst === "drum" ? "none" : "flex";
+    rowHand.style.display = inst === "piano" ? "flex" : "none";
   }
   if (rowFingering) {
-    rowFingering.style.display = inst === "drum" ? "none" : "flex";
+    rowFingering.style.display = inst === "piano" ? "flex" : "none";
   }
   if (inst === "drum" && selectInput.value === "mic") {
     selectInput.value = "keyboard";
+  } else if (inst === "guitar") {
+    selectInput.value = "mic";
   }
 
-  engine.setHandMode(inst === "drum" ? "both" : (selectHand.value as HandPracticeMode));
+  engine.setHandMode(inst === "piano" ? (selectHand.value as HandPracticeMode) : "both");
   songs = getSongsForInstrument(inst);
   populateSongSelector();
   currentSong = createPlayableSong(songs[0]);
@@ -773,12 +815,14 @@ function switchInstrument(inst: "piano" | "drum") {
   showToast(
     inst === "drum"
       ? "Drum Mode: Tap drums, press A S D SPACE J K L, or connect E-Drum MIDI!"
-      : "Piano Mode: Ready!"
+      : inst === "guitar"
+        ? "Guitar Mode: Play real guitar via Microphone or tap the 6-string fretboard!"
+        : "Piano Mode: Ready!"
   );
 }
 
 selectInstrument.addEventListener("change", () => {
-  switchInstrument(selectInstrument.value as "piano" | "drum");
+  switchInstrument(selectInstrument.value as "piano" | "drum" | "guitar");
 });
 
 let activeLauncherTier = "tier-1";
@@ -888,7 +932,7 @@ function syncRouteFromLocation() {
   if (path === "/play") {
     const sp = new URLSearchParams(window.location.search);
     const inst = sp.get("inst");
-    if ((inst === "piano" || inst === "drum") && inst !== currentInstrument) {
+    if ((inst === "piano" || inst === "drum" || inst === "guitar") && inst !== currentInstrument) {
       selectInstrument.value = inst;
       switchInstrument(inst);
     }
@@ -920,7 +964,7 @@ launcherSearch?.addEventListener("input", () => {
 launcherInstruments.addEventListener("click", (e) => {
   const btn = (e.target as HTMLElement).closest<HTMLButtonElement>(".inst-tab");
   if (!btn) return;
-  const inst = btn.dataset.inst as "piano" | "drum" | undefined;
+  const inst = btn.dataset.inst as "piano" | "drum" | "guitar" | undefined;
   if (!inst) return;
   if (inst !== currentInstrument) {
     selectInstrument.value = inst;
@@ -1277,6 +1321,8 @@ function gameLoop(now: number) {
       if (currentInstrument === "drum") {
         drumSynth.trigger(n.midiNumber, n.velocity ?? 100);
         drumKitRenderer.triggerHit(n.midiNumber);
+      } else if (currentInstrument === "guitar") {
+        guitarSynth.playNote(n.midiNumber, n.duration, n.velocity ?? 96);
       } else {
         pianoSynth.playNote(n.midiNumber, n.duration, n.velocity ?? 92);
       }
@@ -1316,10 +1362,16 @@ function gameLoop(now: number) {
   const targetStaffWidth = Math.round(staffWidth * dpr);
   const targetStaffHeight = Math.round(staffHeight * dpr);
 
+  const guitarWidth = guitarCanvas.clientWidth;
+  const guitarHeight = guitarCanvas.clientHeight;
+  const targetGuitarWidth = Math.round(guitarWidth * dpr);
+  const targetGuitarHeight = Math.round(guitarHeight * dpr);
+
   const needsResize =
-    (currentInstrument === "piano" && viewMode !== "staff" && (canvas.width !== targetWidth || canvas.height !== targetHeight)) ||
+    (currentInstrument !== "drum" && viewMode !== "staff" && (canvas.width !== targetWidth || canvas.height !== targetHeight)) ||
     (currentInstrument === "drum" && viewMode !== "staff" && (drumCanvas.width !== targetDrumWidth || drumCanvas.height !== targetDrumHeight)) ||
     (currentInstrument === "piano" && (pianoCanvas.width !== targetPianoWidth || pianoCanvas.height !== targetPianoHeight)) ||
+    (currentInstrument === "guitar" && (guitarCanvas.width !== targetGuitarWidth || guitarCanvas.height !== targetGuitarHeight)) ||
     (viewMode !== "waterfall" &&
       (staffCanvas.width !== targetStaffWidth || staffCanvas.height !== targetStaffHeight));
 
@@ -1533,6 +1585,12 @@ function gameLoop(now: number) {
         currentTheme
       );
       drumCtx.restore();
+    } else if (currentInstrument === "guitar" && glWaterfall.isSupported()) {
+      if (cachedGuitarLanesW !== width || cachedGuitarLanes.length === 0) {
+        cachedGuitarLanesW = width;
+        cachedGuitarLanes = calculateGuitarLanePositions(width);
+      }
+      glWaterfall.renderGuitar(songNotes, curTime, cachedGuitarLanes, width, height, 200, currentTheme);
     } else if (glWaterfall.isSupported()) {
       glWaterfall.render(songNotes, curTime, layout, width, height, 180, reusableHitTargetMidis, currentTheme);
     } else if (ctx) {
@@ -1551,6 +1609,18 @@ function gameLoop(now: number) {
       );
       ctx.restore();
     }
+  }
+
+  // Render Guitar Fretboard in Guitar mode
+  if (currentInstrument === "guitar") {
+    if (guitarCanvas.width !== targetGuitarWidth || guitarCanvas.height !== targetGuitarHeight) {
+      guitarCanvas.width = targetGuitarWidth;
+      guitarCanvas.height = targetGuitarHeight;
+    }
+    guitarCtx.save();
+    guitarCtx.scale(dpr, dpr);
+    guitarRenderer.render(guitarCtx, guitarWidth, guitarHeight, activeKeys, reusableTargetMidis, currentTheme);
+    guitarCtx.restore();
   }
 
   // Render Piano Keys ONLY in Piano mode
@@ -1647,6 +1717,16 @@ function gameLoop(now: number) {
         if (!labels.includes(txt)) labels.push(txt);
       }
       targetStr = labels.join(" + ");
+    }
+  } else if (currentInstrument === "guitar") {
+    if (reusableTargets.length > 0) {
+      const labels: string[] = [];
+      for (let i = 0; i < reusableTargets.length; i++) {
+        const g = mapMidiToGuitarStringFret(reusableTargets[i].midiNumber);
+        const txt = `${g.stringName}:${g.fret}`;
+        if (!labels.includes(txt)) labels.push(txt);
+      }
+      targetStr = labels.join(" ");
     }
   } else if (reusableTargets.length === 1) {
     const t = reusableTargets[0];

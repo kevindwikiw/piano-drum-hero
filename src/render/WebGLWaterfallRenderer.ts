@@ -1,6 +1,7 @@
 import type { KeyLayout, KeyPosition } from "./types";
 import type { Hand, SongNote } from "../song/types";
 import { DRUM_LANES, getDrumLaneByMidi, getDrumLaneIndex, type DrumPadRect } from "../drum/drumKit";
+import { GUITAR_STRINGS, mapMidiToGuitarStringFret, type GuitarLaneRect } from "../guitar/guitarKit";
 import { findFirstNoteIndex, getCachedMaxDuration } from "./noteWindow";
 import { THEMES, type AppTheme } from "./themes";
 
@@ -557,6 +558,84 @@ export class WebGLWaterfallRenderer {
     }
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.instanceData.subarray(0, this.instanceCount * FLOATS_PER_INSTANCE));
 
+    gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, this.instanceCount);
+    gl.bindVertexArray(null);
+  }
+
+  /**
+   * Real 6-string Guitar Waterfall (E2 A2 D3 G3 B3 e4) falling onto the fretboard.
+   */
+  public renderGuitar(
+    notes: SongNote[],
+    currentTime: number,
+    lanes: GuitarLaneRect[],
+    width: number,
+    height: number,
+    pixelsPerSecond: number = 220,
+    theme: AppTheme = THEMES.concert
+  ): void {
+    const gl = this.gl;
+    if (!gl || !this.program || !this.vao || !this.instanceBuffer) return;
+    if (width <= 0 || height <= 0) return;
+
+    this.instanceCount = 0;
+
+    // 1. 6 string guide lines
+    for (let i = 0; i < lanes.length; i++) {
+      const lane = lanes[i];
+      const cx = lane.x + lane.width * 0.5;
+      this.pushQuad(cx - 1, 0, 2, height, theme.octaveLineRgba[0], theme.octaveLineRgba[1], theme.octaveLineRgba[2], 0.35, 0);
+    }
+
+    // 2. Falling string tiles
+    const maxDur = getCachedMaxDuration(notes);
+    const minStartTime = currentTime - maxDur - 40 / pixelsPerSecond;
+    const startIdx = findFirstNoteIndex(notes, minStartTime);
+
+    for (let i = startIdx; i < notes.length; i++) {
+      const note = notes[i];
+      const mapped = mapMidiToGuitarStringFret(note.midiNumber);
+      const lane = lanes[mapped.stringIndex];
+      if (!lane) continue;
+
+      const timeDiff = note.startTime - currentTime;
+      const noteHeight = Math.max(16, note.duration * pixelsPerSecond);
+      const noteY = height - timeDiff * pixelsPerSecond - noteHeight;
+      if (noteY + noteHeight < -40) break;
+      if (noteY > height) continue;
+
+      const [r, g, b] = GUITAR_STRINGS[mapped.stringIndex].rgb;
+      this.pushQuad(lane.x, noteY, lane.width, noteHeight, r, g, b, 1.0, 6.0);
+
+      if (timeDiff <= 0.08 && timeDiff >= -note.duration && noteY < height - 2) {
+        const burst = Math.abs(timeDiff) <= 0.10 ? 1 - Math.abs(timeDiff) / 0.10 : 0;
+        const glowY = Math.max(noteY, Math.min(height - 8, noteY + noteHeight - 8));
+        this.pushQuad(lane.x - 1, glowY, lane.width + 2, 8, Math.min(1, r + 0.35), Math.min(1, g + 0.35), Math.min(1, b + 0.35), 0.4 + 0.4 * burst, 4.0);
+      }
+    }
+
+    // 3. Hit line
+    const [hr, hg, hb] = theme.hitLineRgb;
+    this.pushQuad(0, height - 4, width, 4, hr, hg, hb, theme.hitLineGlowAlpha, 0);
+    this.pushQuad(0, height - 2, width, 2, hr, hg, hb, 0.95, 0);
+
+    gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
+    gl.clearColor(theme.stageBgRgb[0], theme.stageBgRgb[1], theme.stageBgRgb[2], 1.0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+
+    if (this.instanceCount === 0) return;
+
+    gl.useProgram(this.program);
+    gl.uniform2f(this.uResolution, width, height);
+    gl.bindVertexArray(this.vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.instanceBuffer);
+
+    const byteSize = this.instanceCount * FLOATS_PER_INSTANCE * 4;
+    if (byteSize > this.allocatedBufferBytes) {
+      this.allocatedBufferBytes = this.instanceData.byteLength;
+      gl.bufferData(gl.ARRAY_BUFFER, this.allocatedBufferBytes, gl.DYNAMIC_DRAW);
+    }
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.instanceData.subarray(0, this.instanceCount * FLOATS_PER_INSTANCE));
     gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, this.instanceCount);
     gl.bindVertexArray(null);
   }

@@ -24,7 +24,7 @@ export interface Song {
   artist: string;
   bpm: number;
   duration: number; // in seconds
-  instrument?: "piano" | "drum";
+  instrument?: "piano" | "drum" | "guitar";
   difficulty?: DifficultyLevel;
   tier?: number;
   tierLabel?: string;
