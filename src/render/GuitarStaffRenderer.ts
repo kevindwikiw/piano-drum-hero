@@ -121,8 +121,8 @@ export class GuitarStaffRenderer {
     const maxDur = getCachedMaxDuration(notes);
     const minStartTime = currentTime - maxDur + (staffMarginLeft - 20 - playheadX) / pixelsPerSecond;
     const startIdx = findFirstNoteIndex(notes, minStartTime);
-    const headRx = isFullMode ? Math.max(6.5, lineSpacing * 0.48) : 6.2;
-    const headRy = isFullMode ? Math.max(4.8, lineSpacing * 0.35) : 4.5;
+    const headRx = isFullMode ? Math.max(5.5, lineSpacing * 0.42) : 4.8;
+    const headRy = isFullMode ? Math.max(4.0, lineSpacing * 0.30) : 3.3;
 
     let lastChordTime = -999;
     for (let i = startIdx; i < notes.length; i++) {
@@ -161,15 +161,17 @@ export class GuitarStaffRenderer {
         ctx.fillText("♯", noteX - headRx - 8, noteY + 3.5);
       }
 
-      // Stem
-      ctx.strokeStyle = color;
-      ctx.lineWidth = 1.4;
-      const stemUp = pos.lineOffset < 4;
-      const stemX = stemUp ? noteX + headRx - 1 : noteX - headRx + 1;
-      ctx.beginPath();
-      ctx.moveTo(stemX, noteY);
-      ctx.lineTo(stemX, stemUp ? noteY - 18 : noteY + 18);
-      ctx.stroke();
+      // Stem (draw once per chord slice, or per single note)
+      if (!note.chordName || Math.abs(note.startTime - lastChordTime) <= 0.001) {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1.4;
+        const stemUp = pos.lineOffset < 4;
+        const stemX = stemUp ? noteX + headRx - 1 : noteX - headRx + 1;
+        ctx.beginPath();
+        ctx.moveTo(stemX, noteY);
+        ctx.lineTo(stemX, stemUp ? noteY - 18 : noteY + 18);
+        ctx.stroke();
+      }
 
       // Fret label under single notes (skip cluttered stacking on 5-string chords)
       if (!note.chordName) {
