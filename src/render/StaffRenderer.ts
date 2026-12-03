@@ -22,6 +22,8 @@ function getCachedStaffPos(midiNumber: number, clef: "treble" | "bass"): StaffNo
 export class StaffRenderer {
   private bgCacheCanvas: HTMLCanvasElement | null = null;
   private bgCacheKey = "";
+  private rhChordFingers: { midi: number; finger: number; y: number; isTarget: boolean }[] = [];
+  private lhChordFingers: { midi: number; finger: number; y: number; isTarget: boolean }[] = [];
 
   private ensureBgCache(
     width: number,
@@ -169,7 +171,9 @@ export class StaffRenderer {
     const isFullMode = height > 180;
     const lineSpacing = isFullMode
       ? Math.min(18, Math.max(10, Math.floor(height * 0.042)))
-      : 7;
+      : height < 134
+        ? 6
+        : 6.5;
     const staffMarginLeft = isFullMode ? 96 : 70;
 
     let trebleBottomY: number;
@@ -178,12 +182,16 @@ export class StaffRenderer {
       const staffHeightEach = 4 * lineSpacing;
       const gapBetweenStaves = Math.max(36, lineSpacing * 3.8);
       const totalGrandHeight = staffHeightEach * 2 + gapBetweenStaves;
-      const topY = Math.max(28, (height - totalGrandHeight) * 0.5);
+      const topY = Math.max(34, (height - totalGrandHeight) * 0.5);
       trebleBottomY = topY + staffHeightEach;
       bassBottomY = trebleBottomY + gapBetweenStaves + staffHeightEach;
     } else {
-      trebleBottomY = 46;
-      bassBottomY = 98;
+      const staffHeightEach = 4 * lineSpacing;
+      const gapBetweenStaves = height < 134 ? 18 : 22;
+      const totalGrandHeight = staffHeightEach * 2 + gapBetweenStaves;
+      const topY = Math.max(24, Math.round((height - totalGrandHeight) * 0.5));
+      trebleBottomY = topY + staffHeightEach;
+      bassBottomY = trebleBottomY + gapBetweenStaves + staffHeightEach;
     }
 
     const dpr = typeof ctx.getTransform === "function" ? ctx.getTransform().a || 1 : 1;
@@ -267,16 +275,16 @@ export class StaffRenderer {
 
     ctx.fillStyle = cursorColor;
     ctx.beginPath();
-    ctx.moveTo(playheadX, 4);
-    ctx.lineTo(playheadX - 4, 0);
-    ctx.lineTo(playheadX + 4, 0);
+    ctx.moveTo(playheadX, 6);
+    ctx.lineTo(playheadX - 4, 1.5);
+    ctx.lineTo(playheadX + 4, 1.5);
     ctx.closePath();
     ctx.fill();
 
     ctx.beginPath();
-    ctx.moveTo(playheadX, height - 4);
-    ctx.lineTo(playheadX - 4, height);
-    ctx.lineTo(playheadX + 4, height);
+    ctx.moveTo(playheadX, height - 6);
+    ctx.lineTo(playheadX - 4, height - 2);
+    ctx.lineTo(playheadX + 4, height - 2);
     ctx.closePath();
     ctx.fill();
 
@@ -285,15 +293,65 @@ export class StaffRenderer {
     const minStartTime = currentTime - maxDur + (staffMarginLeft - 20 - playheadX) / pixelsPerSecond;
     const startIdx = findFirstNoteIndex(notes, minStartTime);
 
-    const headRx = isFullMode ? Math.max(6, lineSpacing * 0.48) : 5.5;
-    const headRy = isFullMode ? Math.max(4.5, lineSpacing * 0.35) : 4;
-    const stemLen = isFullMode ? Math.max(24, lineSpacing * 2.4) : 18;
+    const headRx = isFullMode ? Math.max(6, lineSpacing * 0.48) : 5.2;
+    const headRy = isFullMode ? Math.max(4.5, lineSpacing * 0.35) : 3.8;
+    const stemLen = isFullMode ? Math.max(24, lineSpacing * 2.4) : 16;
     const ledgerHalfW = headRx + 3.5;
 
-    let lastRhFingerX = -999;
-    let lastRhFingerY = -999;
-    let lastLhFingerX = -999;
-    let lastLhFingerY = -999;
+    const flushChordFingers = (chordX: number) => {
+      if (this.rhChordFingers.length === 0 && this.lhChordFingers.length === 0) return;
+      ctx.font = `700 ${isFullMode ? 11 : 8.5}px -apple-system, sans-serif`;
+      ctx.textAlign = "center";
+
+      if (this.rhChordFingers.length > 0) {
+        // Sort ascending by pitch so lowest finger sits closest to top notehead, highest (e.g. 5) at top
+        this.rhChordFingers.sort((a, b) => a.midi - b.midi);
+        let minNoteY = Infinity;
+        for (let k = 0; k < this.rhChordFingers.length; k++) {
+          if (this.rhChordFingers[k].y < minNoteY) minNoteY = this.rhChordFingers[k].y;
+        }
+        const count = this.rhChordFingers.length;
+        const baseOffset = isFullMode ? 13 : 9.5;
+        const idealGap = isFullMode ? 11 : 8.5;
+        const topRoom = Math.max(4, minNoteY - baseOffset - 9);
+        const gap = count > 1 ? Math.min(idealGap, Math.max(6.8, topRoom / (count - 1))) : idealGap;
+        const bottomStackY = Math.max(9 + (count - 1) * gap, minNoteY - baseOffset);
+
+        for (let k = 0; k < count; k++) {
+          const item = this.rhChordFingers[k];
+          ctx.fillStyle = item.isTarget ? theme.staffFingerTargetText : theme.staffFingerText;
+          ctx.fillText(String(item.finger), chordX, bottomStackY - k * gap);
+        }
+        this.rhChordFingers.length = 0;
+      }
+
+      if (this.lhChordFingers.length > 0) {
+        // Sort descending by pitch so thumb (1, highest LH note) sits closest to bottom notehead, pinky (5) at bottom
+        this.lhChordFingers.sort((a, b) => b.midi - a.midi);
+        let maxNoteY = -Infinity;
+        for (let k = 0; k < this.lhChordFingers.length; k++) {
+          if (this.lhChordFingers[k].y > maxNoteY) maxNoteY = this.lhChordFingers[k].y;
+        }
+        const count = this.lhChordFingers.length;
+        const baseOffset = isFullMode ? 17 : 12.5;
+        const idealGap = isFullMode ? 11 : 8.5;
+        const botRoom = Math.max(4, height - 4 - (maxNoteY + baseOffset));
+        const gap = count > 1 ? Math.min(idealGap, Math.max(6.8, botRoom / (count - 1))) : idealGap;
+        const topStackY = Math.min(height - 4 - (count - 1) * gap, maxNoteY + baseOffset);
+
+        for (let k = 0; k < count; k++) {
+          const item = this.lhChordFingers[k];
+          ctx.fillStyle = item.isTarget ? theme.staffFingerTargetText : theme.staffFingerText;
+          ctx.fillText(String(item.finger), chordX, topStackY + k * gap);
+        }
+        this.lhChordFingers.length = 0;
+      }
+    };
+
+    this.rhChordFingers.length = 0;
+    this.lhChordFingers.length = 0;
+    let chordGroupTime = -999;
+    let chordGroupX = 0;
 
     for (let i = startIdx; i < notes.length; i++) {
       const note = notes[i];
@@ -393,29 +451,22 @@ export class StaffRenderer {
         ctx.stroke();
       }
 
-      // Fingering number (1-5) above Treble notes / below Bass notes (avoid chord label overlap)
+      // Fingering number (1-5) queued per chord slice so RH stacks cleanly above chord & LH below chord without clipping
       if (note.finger) {
-        ctx.fillStyle = isTarget ? theme.staffFingerTargetText : theme.staffFingerText;
-        ctx.font = `700 ${isFullMode ? 11 : 9}px -apple-system, sans-serif`;
-        ctx.textAlign = "center";
-        const minGap = isFullMode ? 12 : 10;
-        let fingerY = isLeft ? noteY + (isFullMode ? 20 : 14) : noteY - (isFullMode ? 14 : 10);
-        if (isLeft) {
-          if (Math.abs(noteX - lastLhFingerX) < 10 && fingerY <= lastLhFingerY + minGap) {
-            fingerY = lastLhFingerY + minGap;
-          }
-          lastLhFingerX = noteX;
-          lastLhFingerY = fingerY;
-        } else {
-          if (Math.abs(noteX - lastRhFingerX) < 10 && fingerY >= lastRhFingerY - minGap) {
-            fingerY = lastRhFingerY - minGap;
-          }
-          lastRhFingerX = noteX;
-          lastRhFingerY = fingerY;
+        if (Math.abs(note.startTime - chordGroupTime) > 0.035) {
+          flushChordFingers(chordGroupX);
+          chordGroupTime = note.startTime;
+          chordGroupX = noteX;
         }
-        ctx.fillText(String(note.finger), noteX, fingerY);
+        const entry = { midi: note.midiNumber, finger: note.finger, y: noteY, isTarget };
+        if (isLeft) {
+          this.lhChordFingers.push(entry);
+        } else {
+          this.rhChordFingers.push(entry);
+        }
       }
     }
+    flushChordFingers(chordGroupX);
 
     ctx.restore();
     ctx.restore();
