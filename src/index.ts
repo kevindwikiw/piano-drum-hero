@@ -64,6 +64,12 @@ const launcherInstruments = document.getElementById("launcher-instruments") as H
 const launcherSearch = document.getElementById("launcher-search") as HTMLInputElement;
 const launcherTiers = document.getElementById("launcher-tiers") as HTMLDivElement;
 const launcherSongs = document.getElementById("launcher-songs") as HTMLDivElement;
+const adminOverlay = document.getElementById("admin-overlay") as HTMLDivElement | null;
+const btnAdminBack = document.getElementById("btn-admin-back") as HTMLButtonElement | null;
+const adminLoginBox = document.getElementById("admin-login-box") as HTMLDivElement | null;
+const adminKeyInput = document.getElementById("admin-key-input") as HTMLInputElement | null;
+const btnAdminLogin = document.getElementById("btn-admin-login") as HTMLButtonElement | null;
+const adminList = document.getElementById("admin-list") as HTMLDivElement | null;
 const rowHand = document.getElementById("row-hand") as HTMLElement | null;
 const rowFingering = document.getElementById("row-fingering") as HTMLElement | null;
 const rowView = document.getElementById("row-view") as HTMLElement | null;
@@ -937,12 +943,15 @@ function renderLauncher() {
     group.items.push({ song, idx });
   });
 
+  const tierRank = (k: string) => (k.startsWith("tier-") ? parseInt(k.slice(5), 10) || 99 : 999);
+  const sortedGroups = Array.from(groups.entries()).sort((a, b) => tierRank(a[0]) - tierRank(b[0]));
+
   if (!groups.has(activeLauncherTier)) {
-    activeLauncherTier = groups.keys().next().value ?? "tier-1";
+    activeLauncherTier = sortedGroups[0]?.[0] ?? "tier-1";
   }
 
   launcherTiers.innerHTML = "";
-  for (const [key, group] of groups.entries()) {
+  for (const [key, group] of sortedGroups) {
     const tab = document.createElement("button");
     tab.type = "button";
     tab.className = `tier-tab${key === activeLauncherTier ? " active" : ""}`;
@@ -1007,11 +1016,78 @@ function navigateTo(route: "/stage" | "/play", params?: Record<string, string>) 
   if (window.location.pathname + window.location.search !== target) {
     window.history.pushState(null, "", target);
   }
-  syncRouteFromLocation();
+  let activeAdminKey = "";
+
+function renderAdminList() {
+  if (!adminList) return;
+  adminList.innerHTML = "";
+  const editable = songs.filter((s) => !s.tier);
+  if (editable.length === 0) {
+    adminList.innerHTML = `<div style="color:var(--text-muted);font-size:13px;padding:12px;">No imported/community songs yet.</div>`;
+    return;
+  }
+  for (const s of editable) {
+    const row = document.createElement("div");
+    row.style.cssText = "display:flex;gap:8px;align-items:center;padding:8px;border:1px solid var(--badge-border);border-radius:10px;background:var(--badge-bg);";
+    row.innerHTML = `
+      <input type="text" class="launcher-search admin-title" value="${s.title.replace(/"/g, "&quot;")}" style="flex:1.4;padding:6px 8px;font-size:12px;" />
+      <input type="text" class="launcher-search admin-artist" value="${s.artist.replace(/"/g, "&quot;")}" style="flex:1;padding:6px 8px;font-size:12px;" />
+      <button type="button" class="primary admin-save" style="min-width:64px;padding:6px 10px;">Save</button>
+    `;
+    const saveBtn = row.querySelector<HTMLButtonElement>(".admin-save")!;
+    saveBtn.addEventListener("click", async () => {
+      const nextTitle = row.querySelector<HTMLInputElement>(".admin-title")!.value.trim();
+      const nextArtist = row.querySelector<HTMLInputElement>(".admin-artist")!.value.trim();
+      if (!nextTitle) return;
+      s.title = nextTitle;
+      s.artist = nextArtist || s.artist;
+      saveBtn.textContent = "...";
+      try {
+        await fetch(`/api/songs/${encodeURIComponent(s.id)}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json", "x-admin-key": activeAdminKey },
+          body: JSON.stringify({ title: s.title, artist: s.artist }),
+        });
+      } catch {
+        // ignore if local-only
+      }
+      saveBtn.textContent = "Saved";
+      populateSongSelector();
+      updateSongButtonLabel();
+      window.setTimeout(() => { saveBtn.textContent = "Save"; }, 1200);
+    });
+    adminList.appendChild(row);
+  }
+}
+
+btnAdminLogin?.addEventListener("click", () => {
+  const key = adminKeyInput?.value.trim() ?? "";
+  if (!key) return;
+  activeAdminKey = key;
+  if (adminLoginBox) adminLoginBox.style.display = "none";
+  if (adminList) adminList.style.display = "grid";
+  renderAdminList();
+});
+
+btnAdminBack?.addEventListener("click", () => {
+  navigateTo("/stage");
+});
+
+syncRouteFromLocation();
 }
 
 function syncRouteFromLocation() {
   const path = window.location.pathname;
+  if (path === "/admin" && adminOverlay) {
+    launcherOverlay.classList.add("hidden");
+    adminOverlay.classList.remove("hidden");
+    adminOverlay.style.display = "flex";
+    return;
+  }
+  if (adminOverlay) {
+    adminOverlay.classList.add("hidden");
+    adminOverlay.style.display = "none";
+  }
   if (path === "/play") {
     const sp = new URLSearchParams(window.location.search);
     const inst = sp.get("inst");
@@ -1064,6 +1140,63 @@ btnCloseLauncher.addEventListener("click", () => {
   const idx = parseInt(selectSong.value, 10) || 0;
   const s = songs[idx];
   navigateTo("/play", { inst: currentInstrument, song: s?.id ?? "" });
+});
+
+let activeAdminKey = "";
+
+function renderAdminList() {
+  if (!adminList) return;
+  adminList.innerHTML = "";
+  const editable = songs.filter((s) => !s.tier);
+  if (editable.length === 0) {
+    adminList.innerHTML = `<div style="color:var(--text-muted);font-size:13px;padding:12px;">No imported/community songs yet.</div>`;
+    return;
+  }
+  for (const s of editable) {
+    const row = document.createElement("div");
+    row.style.cssText = "display:flex;gap:8px;align-items:center;padding:8px;border:1px solid var(--badge-border);border-radius:10px;background:var(--badge-bg);";
+    row.innerHTML = `
+      <input type="text" class="launcher-search admin-title" value="${s.title.replace(/"/g, "&quot;")}" style="flex:1.4;padding:6px 8px;font-size:12px;" />
+      <input type="text" class="launcher-search admin-artist" value="${s.artist.replace(/"/g, "&quot;")}" style="flex:1;padding:6px 8px;font-size:12px;" />
+      <button type="button" class="primary admin-save" style="min-width:64px;padding:6px 10px;">Save</button>
+    `;
+    const saveBtn = row.querySelector<HTMLButtonElement>(".admin-save")!;
+    saveBtn.addEventListener("click", async () => {
+      const nextTitle = row.querySelector<HTMLInputElement>(".admin-title")!.value.trim();
+      const nextArtist = row.querySelector<HTMLInputElement>(".admin-artist")!.value.trim();
+      if (!nextTitle) return;
+      s.title = nextTitle;
+      s.artist = nextArtist || s.artist;
+      saveBtn.textContent = "...";
+      try {
+        await fetch(`/api/songs/${encodeURIComponent(s.id)}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json", "x-admin-key": activeAdminKey },
+          body: JSON.stringify({ title: s.title, artist: s.artist }),
+        });
+      } catch {
+        // ignore if local-only
+      }
+      saveBtn.textContent = "Saved";
+      populateSongSelector();
+      updateSongButtonLabel();
+      window.setTimeout(() => { saveBtn.textContent = "Save"; }, 1200);
+    });
+    adminList.appendChild(row);
+  }
+}
+
+btnAdminLogin?.addEventListener("click", () => {
+  const key = adminKeyInput?.value.trim() ?? "";
+  if (!key) return;
+  activeAdminKey = key;
+  if (adminLoginBox) adminLoginBox.style.display = "none";
+  if (adminList) adminList.style.display = "grid";
+  renderAdminList();
+});
+
+btnAdminBack?.addEventListener("click", () => {
+  navigateTo("/stage");
 });
 
 syncRouteFromLocation();

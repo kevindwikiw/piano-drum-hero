@@ -1531,6 +1531,24 @@
     <span class="timeline-time end" id="timeline-total">0:00</span>
   </div>
 
+  <!-- Secret /admin View: Rename Community & Imported Songs -->
+  <div id="admin-overlay" class="hidden" role="main" aria-label="Admin Song Manager" style="position:fixed;inset:0;z-index:960;display:flex;align-items:center;justify-content:center;padding:20px;background:var(--bg-base);">
+    <div class="launcher-card" style="width:min(680px,100%);">
+      <div class="launcher-header">
+        <div>
+          <div class="launcher-title">Admin · Song Renamer</div>
+          <div class="launcher-subtitle">Rename community &amp; imported MIDI titles cleanly</div>
+        </div>
+        <button type="button" id="btn-admin-back" class="subtle">← Stage</button>
+      </div>
+      <div id="admin-login-box" style="display:flex;gap:8px;align-items:center;">
+        <input type="password" id="admin-key-input" class="launcher-search" placeholder="Enter admin passcode..." style="flex:1;" />
+        <button type="button" id="btn-admin-login" class="primary">Unlock</button>
+      </div>
+      <div id="admin-list" class="launcher-songs" style="display:none;grid-template-columns:1fr;"></div>
+    </div>
+  </div>
+
   <!-- Full-page /stage View: Folder-first -> Instrument -> Song -->
   <div id="launcher-overlay" class="hidden" role="main" aria-label="Stage &amp; Folder Selection">
     <div class="launcher-card">

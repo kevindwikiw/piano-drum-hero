@@ -153,6 +153,28 @@ Bun.serve({
       }
     }
 
+    if (url.pathname.startsWith("/api/songs/") && req.method === "PATCH") {
+      const adminKey = process.env.ADMIN_KEY || "admin123";
+      if (req.headers.get("x-admin-key") !== adminKey) {
+        return jsonResponse({ error: "Unauthorized" }, 401);
+      }
+      const id = decodeURIComponent(url.pathname.slice("/api/songs/".length));
+      try {
+        const body = (await req.json()) as { title?: string; artist?: string };
+        const title = String(body.title ?? "").trim().slice(0, 120);
+        const artist = String(body.artist ?? "").trim().slice(0, 120);
+        if (!title) return jsonResponse({ error: "Title required" }, 400);
+        await db.execute({
+          sql: "UPDATE songs SET title = ?, artist = ? WHERE id = ?",
+          args: [title, artist || "Community MIDI", id],
+        });
+        return jsonResponse({ ok: true, id, title, artist });
+      } catch (err) {
+        console.error("PATCH /api/songs/:id error:", err);
+        return jsonResponse({ error: "Failed to update song" }, 500);
+      }
+    }
+
     // 2. Static Assets from dist/
     const relPath = url.pathname === "/" ? "index.html" : url.pathname.replace(/^\/+/, "");
     const file = Bun.file(join(DIST_DIR, relPath));
