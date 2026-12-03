@@ -318,9 +318,28 @@
       flex-shrink: 0;
     }
 
-    #select-instrument,
     #select-song {
       display: none;
+    }
+
+    #select-instrument {
+      font-family: var(--font-brand);
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.2px;
+      color: var(--brand-text);
+      background: transparent;
+      border: 1px solid transparent;
+      box-shadow: none;
+      padding: 4px 8px;
+      border-radius: 8px;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      #select-instrument:hover {
+        background: var(--btn-subtle-hover-bg);
+        border-color: var(--ctrl-border);
+      }
     }
 
     #btn-open-launcher {
@@ -1345,14 +1364,14 @@
             <rect x="10.0" y="2.5" width="3.2" height="7.8" rx="0.7" fill="#231e1a"/>
           </svg>
         </div>
-        <div class="hud-title">Piano Hero</div>
+        <div class="hud-title" style="display:none;">Piano Hero</div>
       </div>
 
       <div class="hud-divider" aria-hidden="true"></div>
       <select id="select-instrument" aria-label="Instrument">
-        <option value="piano">Piano</option>
-        <option value="drum">Drum</option>
-        <option value="guitar">Guitar</option>
+        <option value="piano">Piano Hero</option>
+        <option value="drum">Drum Hero</option>
+        <option value="guitar">Guitar Hero</option>
       </select>
       <select id="select-song" aria-label="Song"></select>
       <button type="button" id="btn-open-launcher" class="btn-secondary" title="Choose Song &amp; Tier">[Lv.1] Ode to Joy ▾</button>
