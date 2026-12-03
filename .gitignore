@@ -2,3 +2,6 @@ node_modules/
 dist/
 .rsbuild/
 .superpowers/
+
+# Local-only YouTube-to-MIDI converter
+local-yt-midi/
