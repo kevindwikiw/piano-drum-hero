@@ -907,7 +907,12 @@ function updateSongButtonLabel() {
   const s = songs[idx];
   if (s && btnOpenLauncher) {
     const lv = computeSongDifficultyRating(s);
-    btnOpenLauncher.textContent = `[Lv.${lv}] ${s.title}`;
+    const labelEl = btnOpenLauncher.querySelector<HTMLElement>(".song-picker-label");
+    if (labelEl) {
+      labelEl.textContent = `[Lv.${lv}] ${s.title}`;
+    } else {
+      btnOpenLauncher.textContent = `[Lv.${lv}] ${s.title}`;
+    }
   }
 }
 
