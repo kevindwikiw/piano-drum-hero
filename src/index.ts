@@ -866,8 +866,37 @@ function switchInstrument(inst: "piano" | "drum" | "guitar") {
   );
 }
 
+const btnCycleInstrument = document.getElementById("btn-cycle-instrument") as HTMLButtonElement | null;
+const brandMark = document.getElementById("brand-mark") as HTMLElement | null;
+
+const BRAND_ICONS: Record<"piano" | "drum" | "guitar", string> = {
+  piano: `<svg viewBox="0 0 18 18" fill="none"><rect x="1.5" y="2.5" width="15" height="13" rx="2" fill="#faf6ee" stroke="currentColor" stroke-opacity="0.35"/><line x1="6.5" y1="2.5" x2="6.5" y2="15.5" stroke="#261f19" stroke-opacity="0.28"/><line x1="11.5" y1="2.5" x2="11.5" y2="15.5" stroke="#261f19" stroke-opacity="0.28"/><rect x="4.8" y="2.5" width="3.2" height="7.8" rx="0.7" fill="#231e1a"/><rect x="10.0" y="2.5" width="3.2" height="7.8" rx="0.7" fill="#231e1a"/></svg>`,
+  drum: `<svg viewBox="0 0 18 18" fill="none"><ellipse cx="9" cy="6.5" rx="6.5" ry="3" fill="#faf6ee" stroke="currentColor" stroke-width="1.2"/><path d="M2.5 6.5v5c0 1.66 2.91 3 6.5 3s6.5-1.34 6.5-3v-5" stroke="currentColor" stroke-width="1.2"/><line x1="4" y1="3" x2="14" y2="7" stroke="#d4a359" stroke-width="1.3" stroke-linecap="round"/><line x1="14" y1="3" x2="4" y2="7" stroke="#d4a359" stroke-width="1.3" stroke-linecap="round"/></svg>`,
+  guitar: `<svg viewBox="0 0 18 18" fill="none"><path d="M13.8 2.2l2 2-4.6 4.6a3.4 3.4 0 0 1-.4 4.4 3.2 3.2 0 0 1-4.5-.2 3.2 3.2 0 0 1-.2-4.5 3.4 3.4 0 0 1 4.4-.4l3.3-5.9z" fill="#d4a359" fill-opacity="0.25" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/><circle cx="7.6" cy="11.2" r="1.2" fill="currentColor"/></svg>`,
+};
+
+btnCycleInstrument?.addEventListener("click", () => {
+  const order: ("piano" | "drum" | "guitar")[] = ["piano", "drum", "guitar"];
+  const next = order[(order.indexOf(currentInstrument) + 1) % order.length];
+  selectInstrument.value = next;
+  switchInstrument(next);
+  if (brandMark) {
+    brandMark.innerHTML = BRAND_ICONS[next];
+    if (typeof brandMark.animate === "function") {
+      brandMark.animate(
+        [
+          { transform: "scale(0.82) rotate(-8deg)", opacity: 0.4 },
+          { transform: "scale(1) rotate(0deg)", opacity: 1 },
+        ],
+        { duration: 180, easing: "cubic-bezier(0.23, 1, 0.32, 1)" }
+      );
+    }
+  }
+});
+
 selectInstrument.addEventListener("change", () => {
   switchInstrument(selectInstrument.value as "piano" | "drum" | "guitar");
+  if (brandMark) brandMark.innerHTML = BRAND_ICONS[currentInstrument];
 });
 
 let activeLauncherTier = "tier-1";

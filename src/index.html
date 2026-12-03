@@ -318,25 +318,22 @@
       flex-shrink: 0;
     }
 
+    #select-instrument,
     #select-song {
       display: none;
     }
 
-    #select-instrument {
-      font-family: var(--font-brand);
-      font-size: 16px;
-      font-weight: 700;
-      letter-spacing: 0.2px;
-      color: var(--brand-text);
+    button.brand-group {
       background: transparent;
       border: 1px solid transparent;
       box-shadow: none;
-      padding: 4px 8px;
-      border-radius: 8px;
+      padding: 3px 8px 3px 4px;
+      border-radius: 9px;
+      cursor: pointer;
     }
 
     @media (hover: hover) and (pointer: fine) {
-      #select-instrument:hover {
+      button.brand-group:hover {
         background: var(--btn-subtle-hover-bg);
         border-color: var(--ctrl-border);
       }
@@ -1354,8 +1351,8 @@
 <body>
   <div id="hud">
     <div class="hud-left">
-      <div class="brand-group">
-        <div class="brand-mark" aria-hidden="true">
+      <button type="button" id="btn-cycle-instrument" class="brand-group" title="Click to switch Piano / Drum / Guitar">
+        <div class="brand-mark" id="brand-mark" aria-hidden="true">
           <svg viewBox="0 0 18 18" fill="none">
             <rect x="1.5" y="2.5" width="15" height="13" rx="2" fill="#faf6ee" stroke="currentColor" stroke-opacity="0.35"/>
             <line x1="6.5" y1="2.5" x2="6.5" y2="15.5" stroke="#261f19" stroke-opacity="0.28"/>
@@ -1364,8 +1361,8 @@
             <rect x="10.0" y="2.5" width="3.2" height="7.8" rx="0.7" fill="#231e1a"/>
           </svg>
         </div>
-        <div class="hud-title" style="display:none;">Piano Hero</div>
-      </div>
+        <div class="hud-title">Piano Hero</div>
+      </button>
 
       <div class="hud-divider" aria-hidden="true"></div>
       <select id="select-instrument" aria-label="Instrument">
