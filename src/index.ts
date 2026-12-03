@@ -69,8 +69,9 @@ const btnAdminBack = document.getElementById("btn-admin-back") as HTMLButtonElem
 const adminLoginBox = document.getElementById("admin-login-box") as HTMLDivElement | null;
 const adminUnlockStep = document.getElementById("admin-unlock-step") as HTMLDivElement | null;
 const adminUserStep = document.getElementById("admin-user-step") as HTMLDivElement | null;
-const adminKeyInput = document.getElementById("admin-key-input") as HTMLInputElement | null;
-const btnAdminUnlock = document.getElementById("btn-admin-unlock") as HTMLButtonElement | null;
+const adminPinDots = document.getElementById("admin-pin-dots") as HTMLDivElement | null;
+const btnPinClear = document.getElementById("btn-pin-clear") as HTMLButtonElement | null;
+const btnPinBack = document.getElementById("btn-pin-back") as HTMLButtonElement | null;
 const adminUserInput = document.getElementById("admin-user-input") as HTMLInputElement | null;
 const adminPassInput = document.getElementById("admin-pass-input") as HTMLInputElement | null;
 const btnAdminLogin = document.getElementById("btn-admin-login") as HTMLButtonElement | null;
@@ -1045,30 +1046,6 @@ function showAdminSession(user: string) {
   renderAdminList();
 }
 
-btnAdminUnlock?.addEventListener("click", async () => {
-  const key = adminKeyInput?.value.trim() ?? "";
-  if (!key) return;
-  setAdminError("");
-  try {
-    const res = await fetch("/api/admin/unlock", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ key }),
-    });
-    const data = (await res.json()) as { unlockToken?: string; error?: string };
-    if (!res.ok || !data.unlockToken) {
-      setAdminError(data.error || "Invalid unlock key");
-      return;
-    }
-    activeUnlockToken = data.unlockToken;
-    if (adminUnlockStep) adminUnlockStep.style.display = "none";
-    if (adminUserStep) adminUserStep.style.display = "flex";
-    adminUserInput?.focus();
-  } catch {
-    setAdminError("Network error");
-  }
-});
-
 btnAdminLogin?.addEventListener("click", async () => {
   const username = adminUserInput?.value.trim() ?? "";
   const password = adminPassInput?.value ?? "";
@@ -1097,7 +1074,8 @@ btnAdminLogout?.addEventListener("click", async () => {
   await fetch("/api/admin/logout", { method: "POST", credentials: "same-origin" }).catch(() => {});
   activeUnlockToken = "";
   activeAdminToken = "";
-  if (adminKeyInput) adminKeyInput.value = "";
+  pinBuffer = "";
+  updatePinDots();
   if (adminPassInput) adminPassInput.value = "";
   if (adminSessionBar) adminSessionBar.style.display = "none";
   if (adminList) adminList.style.display = "none";
@@ -1235,9 +1213,20 @@ function renderAdminList() {
   }
 }
 
-btnAdminUnlock?.addEventListener("click", async () => {
-  const key = adminKeyInput?.value.trim() ?? "";
-  if (!key) return;
+let pinBuffer = "";
+
+function updatePinDots() {
+  if (!adminPinDots) return;
+  const dots = adminPinDots.querySelectorAll<HTMLSpanElement>(".pin-dot");
+  dots.forEach((dot, idx) => {
+    const filled = idx < pinBuffer.length;
+    dot.style.background = filled ? "var(--accent, #e89b54)" : "transparent";
+    dot.style.borderColor = filled ? "var(--accent, #e89b54)" : "var(--badge-border)";
+    dot.style.transform = filled ? "scale(1.12)" : "scale(1)";
+  });
+}
+
+async function submitPinUnlock(key: string) {
   setAdminError("");
   try {
     const res = await fetch("/api/admin/unlock", {
@@ -1247,7 +1236,9 @@ btnAdminUnlock?.addEventListener("click", async () => {
     });
     const data = (await res.json()) as { unlockToken?: string; error?: string };
     if (!res.ok || !data.unlockToken) {
-      setAdminError(data.error || "Invalid unlock key");
+      pinBuffer = "";
+      updatePinDots();
+      setAdminError(data.error || "Invalid PIN");
       return;
     }
     activeUnlockToken = data.unlockToken;
@@ -1255,8 +1246,32 @@ btnAdminUnlock?.addEventListener("click", async () => {
     if (adminUserStep) adminUserStep.style.display = "flex";
     adminUserInput?.focus();
   } catch {
-    setAdminError("Network error");
+    pinBuffer = "";
+    updatePinDots();
+    setAdminError("Server API unreachable — run via `bun run server.ts`");
   }
+}
+
+document.querySelectorAll<HTMLButtonElement>(".pin-key").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    if (pinBuffer.length >= 6) return;
+    pinBuffer += btn.dataset.digit ?? "";
+    updatePinDots();
+    if (pinBuffer.length === 6) {
+      void submitPinUnlock(pinBuffer);
+    }
+  });
+});
+
+btnPinClear?.addEventListener("click", () => {
+  pinBuffer = "";
+  updatePinDots();
+  setAdminError("");
+});
+
+btnPinBack?.addEventListener("click", () => {
+  pinBuffer = pinBuffer.slice(0, -1);
+  updatePinDots();
 });
 
 btnAdminLogin?.addEventListener("click", async () => {
@@ -1287,7 +1302,8 @@ btnAdminLogout?.addEventListener("click", async () => {
   await fetch("/api/admin/logout", { method: "POST", credentials: "same-origin" }).catch(() => {});
   activeUnlockToken = "";
   activeAdminToken = "";
-  if (adminKeyInput) adminKeyInput.value = "";
+  pinBuffer = "";
+  updatePinDots();
   if (adminPassInput) adminPassInput.value = "";
   if (adminSessionBar) adminSessionBar.style.display = "none";
   if (adminList) adminList.style.display = "none";

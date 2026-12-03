@@ -171,7 +171,7 @@ Bun.serve({
         return jsonResponse({ error: `Too many attempts. Retry in ${rl.retryAfterSec}s` }, 429);
       }
       const body = (await req.json().catch(() => ({}))) as { key?: string };
-      const adminKey = process.env.ADMIN_KEY || "admin123";
+      const adminKey = process.env.ADMIN_KEY || "159852";
       if (!safeEqual(String(body.key ?? ""), adminKey)) {
         recordFailedAttempt(ip);
         return jsonResponse({ error: "Invalid unlock key" }, 401);
@@ -194,8 +194,8 @@ Bun.serve({
       if (!verifyUnlockToken(String(body.unlockToken ?? ""))) {
         return jsonResponse({ error: "Unlock key expired or invalid" }, 401);
       }
-      const expectedUser = process.env.ADMIN_USER || "admin";
-      const expectedPass = process.env.ADMIN_PASSWORD || "admin123";
+      const expectedUser = process.env.ADMIN_USER || "u073158";
+      const expectedPass = process.env.ADMIN_PASSWORD || "KUZjan16";
       const userOk = safeEqual(String(body.username ?? "").trim(), expectedUser);
       const passOk = safeEqual(String(body.password ?? ""), expectedPass);
       if (!userOk || !passOk) {

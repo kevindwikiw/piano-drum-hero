@@ -1541,12 +1541,33 @@
         </div>
         <button type="button" id="btn-admin-back" class="subtle">← Stage</button>
       </div>
-      <div id="admin-login-box" style="display:flex;flex-direction:column;gap:8px;">
-        <div id="admin-unlock-step" style="display:flex;gap:8px;align-items:center;">
-          <input type="password" id="admin-key-input" class="launcher-search" placeholder="Step 1: Enter unlock key..." style="flex:1;" autocomplete="off" />
-          <button type="button" id="btn-admin-unlock" class="primary">Unlock</button>
+      <div id="admin-login-box" style="display:flex;flex-direction:column;gap:12px;align-items:center;">
+        <div id="admin-unlock-step" style="display:flex;flex-direction:column;gap:14px;align-items:center;padding:8px 0;">
+          <div style="font-size:13px;color:var(--text-muted);letter-spacing:0.02em;">Enter 6-digit Security PIN</div>
+          <div id="admin-pin-dots" style="display:flex;gap:12px;justify-content:center;">
+            <span class="pin-dot" style="width:12px;height:12px;border-radius:50%;border:1.5px solid var(--badge-border);background:transparent;transition:background .15s,transform .15s;"></span>
+            <span class="pin-dot" style="width:12px;height:12px;border-radius:50%;border:1.5px solid var(--badge-border);background:transparent;transition:background .15s,transform .15s;"></span>
+            <span class="pin-dot" style="width:12px;height:12px;border-radius:50%;border:1.5px solid var(--badge-border);background:transparent;transition:background .15s,transform .15s;"></span>
+            <span class="pin-dot" style="width:12px;height:12px;border-radius:50%;border:1.5px solid var(--badge-border);background:transparent;transition:background .15s,transform .15s;"></span>
+            <span class="pin-dot" style="width:12px;height:12px;border-radius:50%;border:1.5px solid var(--badge-border);background:transparent;transition:background .15s,transform .15s;"></span>
+            <span class="pin-dot" style="width:12px;height:12px;border-radius:50%;border:1.5px solid var(--badge-border);background:transparent;transition:background .15s,transform .15s;"></span>
+          </div>
+          <div id="admin-pin-pad" style="display:grid;grid-template-columns:repeat(3,64px);gap:10px;justify-content:center;">
+            <button type="button" class="subtle pin-key" data-digit="1" style="height:52px;font-size:18px;font-weight:600;border-radius:50%;">1</button>
+            <button type="button" class="subtle pin-key" data-digit="2" style="height:52px;font-size:18px;font-weight:600;border-radius:50%;">2</button>
+            <button type="button" class="subtle pin-key" data-digit="3" style="height:52px;font-size:18px;font-weight:600;border-radius:50%;">3</button>
+            <button type="button" class="subtle pin-key" data-digit="4" style="height:52px;font-size:18px;font-weight:600;border-radius:50%;">4</button>
+            <button type="button" class="subtle pin-key" data-digit="5" style="height:52px;font-size:18px;font-weight:600;border-radius:50%;">5</button>
+            <button type="button" class="subtle pin-key" data-digit="6" style="height:52px;font-size:18px;font-weight:600;border-radius:50%;">6</button>
+            <button type="button" class="subtle pin-key" data-digit="7" style="height:52px;font-size:18px;font-weight:600;border-radius:50%;">7</button>
+            <button type="button" class="subtle pin-key" data-digit="8" style="height:52px;font-size:18px;font-weight:600;border-radius:50%;">8</button>
+            <button type="button" class="subtle pin-key" data-digit="9" style="height:52px;font-size:18px;font-weight:600;border-radius:50%;">9</button>
+            <button type="button" id="btn-pin-clear" class="subtle" style="height:52px;font-size:12px;border-radius:50%;">Clear</button>
+            <button type="button" class="subtle pin-key" data-digit="0" style="height:52px;font-size:18px;font-weight:600;border-radius:50%;">0</button>
+            <button type="button" id="btn-pin-back" class="subtle" style="height:52px;font-size:16px;border-radius:50%;">⌫</button>
+          </div>
         </div>
-        <div id="admin-user-step" style="display:none;gap:8px;align-items:center;flex-wrap:wrap;">
+        <div id="admin-user-step" style="display:none;gap:8px;align-items:center;flex-wrap:wrap;width:100%;">
           <input type="text" id="admin-user-input" class="launcher-search" placeholder="Username" style="flex:1;min-width:120px;" autocomplete="username" />
           <input type="password" id="admin-pass-input" class="launcher-search" placeholder="Password" style="flex:1;min-width:120px;" autocomplete="current-password" />
           <button type="button" id="btn-admin-login" class="primary">Login</button>
