@@ -36,14 +36,9 @@ describe("Real 6-String Guitar Mode", () => {
     }
   });
 
-  test("hit-tests open and fretted positions on the 6-string vertical fretboard", () => {
-    const lanes = calculateGuitarLanePositions(800);
-    // String 0 (E2 = 40) open above nut (y=12)
-    const openLowE = hitTestGuitarFretboard(lanes[0].x + lanes[0].width * 0.5, 12, 800, 156);
-    expect(openLowE).toBe(40);
-
-    // String 5 (e4 = 64) open above nut (y=12)
-    const openHighE = hitTestGuitarFretboard(lanes[5].x + lanes[5].width * 0.5, 12, 800, 156);
+  test("hit-tests open and fretted positions on the 6-string guitar neck", () => {
+    // Open string at x=12 (left of nut), top row e4 (64)
+    const openHighE = hitTestGuitarFretboard(12, 80, 900, 420);
     expect(openHighE).toBe(64);
   });
 

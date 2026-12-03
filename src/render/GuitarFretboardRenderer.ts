@@ -1,12 +1,47 @@
-import {
-  GUITAR_STRINGS,
-  calculateGuitarLanePositions,
-  mapMidiToGuitarStringFret,
-} from "../guitar/guitarKit";
+import { GUITAR_STRINGS, mapMidiToGuitarStringFret } from "../guitar/guitarKit";
+import type { SongNote } from "../song/types";
+import { findFirstNoteIndex, getCachedMaxDuration } from "./noteWindow";
 import { THEMES, type AppTheme } from "./themes";
 
-const VISIBLE_FRETS = 7; // Open (0) + Frets 1..7 vertically aligned under waterfall lanes
-const INLAY_FRETS = new Set([3, 5, 7]);
+const FRET_COUNT = 12;
+const INLAY_FRETS = new Set([3, 5, 7, 9, 12]);
+
+interface GuitarBoardMetrics {
+  neckLeft: number;
+  neckRight: number;
+  neckTop: number;
+  neckBottom: number;
+  boardW: number;
+  boardH: number;
+  fretW: number;
+  rowH: number;
+  soundholeX: number;
+  soundholeY: number;
+  soundholeR: number;
+}
+
+function getBoardMetrics(width: number, height: number): GuitarBoardMetrics {
+  const neckLeft = Math.max(54, width * 0.06);
+  const bodyZoneW = Math.min(220, width * 0.24);
+  const neckRight = Math.max(neckLeft + 240, width - bodyZoneW);
+  const neckTop = Math.max(56, height * 0.16);
+  const neckBottom = Math.max(neckTop + 140, height - Math.max(40, height * 0.12));
+  const boardW = neckRight - neckLeft;
+  const boardH = neckBottom - neckTop;
+  return {
+    neckLeft,
+    neckRight,
+    neckTop,
+    neckBottom,
+    boardW,
+    boardH,
+    fretW: boardW / FRET_COUNT,
+    rowH: boardH / GUITAR_STRINGS.length,
+    soundholeX: neckRight + bodyZoneW * 0.52,
+    soundholeY: (neckTop + neckBottom) * 0.5,
+    soundholeR: Math.min(bodyZoneW * 0.36, boardH * 0.34),
+  };
+}
 
 export function hitTestGuitarFretboard(
   x: number,
@@ -14,137 +49,217 @@ export function hitTestGuitarFretboard(
   width: number,
   height: number
 ): number | null {
-  const lanes = calculateGuitarLanePositions(width);
-  const padTop = 24;
-  const padBottom = 10;
-  const boardH = Math.max(40, height - padTop - padBottom);
-  if (x < 0 || x > width || y < 0 || y > height) return null;
+  const m = getBoardMetrics(width, height);
+  if (x < 0 || x > width || y < m.neckTop - 14 || y > m.neckBottom + 14) return null;
 
-  let stringIndex = -1;
-  for (let i = 0; i < lanes.length; i++) {
-    const lane = lanes[i];
-    if (x >= lane.x - 8 && x <= lane.x + lane.width + 8) {
-      stringIndex = lane.stringIndex;
-      break;
-    }
-  }
-  if (stringIndex < 0) return null;
+  const row = Math.min(5, Math.max(0, Math.floor((y - m.neckTop) / m.rowH)));
+  const stringIndex = GUITAR_STRINGS.length - 1 - row;
 
   const fret =
-    y < padTop
+    x < m.neckLeft || x > m.neckRight
       ? 0
-      : Math.min(VISIBLE_FRETS, Math.max(1, Math.floor(((y - padTop) / boardH) * VISIBLE_FRETS) + 1));
+      : Math.min(FRET_COUNT, Math.max(1, Math.floor(((x - m.neckLeft) / m.boardW) * FRET_COUNT) + 1));
   return GUITAR_STRINGS[stringIndex].openMidi + fret;
 }
 
 export class GuitarFretboardRenderer {
+  private stringVib = new Float32Array(6);
+
+  public triggerStringHit(stringIndex: number): void {
+    if (stringIndex >= 0 && stringIndex < 6) {
+      this.stringVib[stringIndex] = 1.0;
+    }
+  }
+
+  public hasActiveAnimations(): boolean {
+    for (let i = 0; i < 6; i++) {
+      if (this.stringVib[i] > 0.02) return true;
+    }
+    return false;
+  }
+
   public render(
     ctx: CanvasRenderingContext2D,
     width: number,
     height: number,
+    notes: SongNote[],
+    currentTime: number,
     activeMidis: Set<number>,
     targetMidis: Set<number>,
     theme: AppTheme = THEMES.concert,
     targetStringMap?: Map<number, number>
   ): void {
     ctx.save();
+    for (let i = 0; i < 6; i++) {
+      if (this.stringVib[i] > 0) this.stringVib[i] = Math.max(0, this.stringVib[i] - 0.06);
+    }
+
+    const m = getBoardMetrics(width, height);
+
+    // 1. Acoustic spruce body & stage background
     ctx.fillStyle = theme.stageBgHex;
     ctx.fillRect(0, 0, width, height);
 
-    const lanes = calculateGuitarLanePositions(width);
-    if (lanes.length < 6) {
-      ctx.restore();
-      return;
-    }
+    // Warm acoustic guitar body silhouette on the right
+    const bodyGrad = ctx.createRadialGradient(
+      m.soundholeX,
+      m.soundholeY,
+      m.soundholeR * 0.4,
+      m.soundholeX,
+      m.soundholeY,
+      Math.max(width - m.neckRight, m.boardH) * 0.85
+    );
+    bodyGrad.addColorStop(0, "#4a2c18");
+    bodyGrad.addColorStop(0.65, "#2d1a0e");
+    bodyGrad.addColorStop(1, theme.stageBgHex);
+    ctx.fillStyle = bodyGrad;
+    ctx.fillRect(m.neckRight - 10, 0, width - m.neckRight + 10, height);
 
-    const neckLeft = lanes[0].x;
-    const neckRight = lanes[5].x + lanes[5].width;
-    const neckW = neckRight - neckLeft;
-    const padTop = 24;
-    const padBottom = 10;
-    const boardH = Math.max(40, height - padTop - padBottom);
-    const fretH = boardH / VISIBLE_FRETS;
+    // Soundhole + rosette rings
+    ctx.beginPath();
+    ctx.arc(m.soundholeX, m.soundholeY, m.soundholeR, 0, Math.PI * 2);
+    ctx.fillStyle = "#0b0807";
+    ctx.fill();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = "rgba(212, 168, 83, 0.45)";
+    ctx.stroke();
 
-    // Vertical rosewood guitar neck aligned 1:1 with waterfall lanes
-    ctx.fillStyle = "#1c1512";
-    ctx.fillRect(neckLeft, padTop, neckW, boardH);
+    // 2. Rosewood fretboard neck
+    const neckGrad = ctx.createLinearGradient(0, m.neckTop, 0, m.neckBottom);
+    neckGrad.addColorStop(0, "#241813");
+    neckGrad.addColorStop(0.5, "#2e1f18");
+    neckGrad.addColorStop(1, "#1e1410");
+    ctx.fillStyle = neckGrad;
+    ctx.fillRect(m.neckLeft, m.neckTop, m.boardW, m.boardH);
 
-    // Nut (Fret 0 -> 1 divider)
-    ctx.fillStyle = "#e8dfd0";
-    ctx.fillRect(neckLeft, padTop - 3, neckW, 4);
+    // Ivory nut
+    ctx.fillStyle = "#efe6d6";
+    ctx.fillRect(m.neckLeft - 4, m.neckTop, 5, m.boardH);
 
-    // Horizontal fret wires & inlay dots
-    ctx.strokeStyle = "rgba(235, 214, 185, 0.24)";
-    ctx.lineWidth = 1.5;
-    for (let f = 1; f <= VISIBLE_FRETS; f++) {
-      const fy = padTop + f * fretH;
+    // Metallic fret wires + pearl inlays + fret numbers
+    for (let f = 1; f <= FRET_COUNT; f++) {
+      const fx = m.neckLeft + f * m.fretW;
+      ctx.strokeStyle = "rgba(226, 214, 194, 0.34)";
+      ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.moveTo(neckLeft, fy);
-      ctx.lineTo(neckRight, fy);
+      ctx.moveTo(fx, m.neckTop);
+      ctx.lineTo(fx, m.neckBottom);
       ctx.stroke();
 
+      const cx = fx - m.fretW * 0.5;
       if (INLAY_FRETS.has(f)) {
-        const cy = fy - fretH * 0.5;
-        ctx.fillStyle = "rgba(235, 214, 185, 0.16)";
+        ctx.fillStyle = "rgba(242, 232, 214, 0.22)";
+        if (f === 12) {
+          ctx.beginPath();
+          ctx.arc(cx, m.neckTop + m.boardH * 0.3, 5.5, 0, Math.PI * 2);
+          ctx.arc(cx, m.neckTop + m.boardH * 0.7, 5.5, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          ctx.beginPath();
+          ctx.arc(cx, m.neckTop + m.boardH * 0.5, 5.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      ctx.fillStyle = "rgba(235, 214, 185, 0.55)";
+      ctx.font = "600 11px -apple-system, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(String(f), cx, m.neckBottom + 18);
+    }
+
+    // 3. 6 Strings stretching across fretboard + soundhole (with vibration animation!)
+    for (let row = 0; row < GUITAR_STRINGS.length; row++) {
+      const s = GUITAR_STRINGS[GUITAR_STRINGS.length - 1 - row];
+      const baseY = m.neckTop + (row + 0.5) * m.rowH;
+      const vib = this.stringVib[s.index];
+      const offsetY = vib > 0.02 ? Math.sin(currentTime * 55 + s.index) * vib * 3.5 : 0;
+
+      // String label badge
+      ctx.fillStyle = s.colorHex;
+      ctx.font = "700 12px -apple-system, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(s.name, m.neckLeft * 0.45, baseY + 4);
+
+      ctx.strokeStyle = vib > 0.1 ? s.colorHex : "rgba(232, 224, 212, 0.65)";
+      ctx.lineWidth = 1.2 + (5 - s.index) * 0.45;
+      ctx.beginPath();
+      ctx.moveTo(m.neckLeft, baseY);
+      ctx.quadraticCurveTo(m.soundholeX, baseY + offsetY * 2, width - 16, baseY);
+      ctx.stroke();
+    }
+
+    // 4. Approaching Timing Rings (Guitar/Drum-style visual cue on upcoming notes within 1.2s)
+    const maxDur = getCachedMaxDuration(notes);
+    const startIdx = findFirstNoteIndex(notes, currentTime - maxDur);
+    let activeChordLabel = "";
+    for (let i = startIdx; i < notes.length; i++) {
+      const note = notes[i];
+      const timeDiff = note.startTime - currentTime;
+      if (timeDiff > 1.2) break;
+      if (timeDiff < -0.15) continue;
+      if (note.chordName && Math.abs(timeDiff) <= 0.45) activeChordLabel = note.chordName;
+
+      const mapped = mapMidiToGuitarStringFret(note.midiNumber, note.stringIndex);
+      const row = GUITAR_STRINGS.length - 1 - mapped.stringIndex;
+      const sy = m.neckTop + (row + 0.5) * m.rowH;
+      const sx =
+        mapped.fret === 0
+          ? m.neckLeft - 14
+          : m.neckLeft + (Math.min(FRET_COUNT, mapped.fret) - 0.5) * m.fretW;
+      const s = GUITAR_STRINGS[mapped.stringIndex];
+
+      if (timeDiff > 0) {
+        const progress = Math.max(0, Math.min(1, timeDiff / 1.2));
+        const ringR = 13 + progress * 24;
         ctx.beginPath();
-        ctx.arc(neckLeft + neckW * 0.5, cy, 4, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.arc(sx, sy, ringR, 0, Math.PI * 2);
+        ctx.strokeStyle = s.colorHex;
+        ctx.globalAlpha = 0.25 + (1 - progress) * 0.65;
+        ctx.lineWidth = 2.2;
+        ctx.stroke();
+        ctx.globalAlpha = 1;
       }
     }
 
-    // Fret numbers along left edge of neck
-    ctx.fillStyle = "rgba(235, 214, 185, 0.55)";
-    ctx.font = "600 10px -apple-system, sans-serif";
-    ctx.textAlign = "right";
-    for (let f = 1; f <= VISIBLE_FRETS; f++) {
-      ctx.fillText(String(f), neckLeft - 8, padTop + (f - 0.5) * fretH + 3.5);
-    }
-
-    // 6 Vertical strings aligned 1:1 under waterfall string columns
-    for (let i = 0; i < lanes.length; i++) {
-      const lane = lanes[i];
-      const s = GUITAR_STRINGS[lane.stringIndex];
-      const sx = lane.x + lane.width * 0.5;
-
-      // String wire (thicker for E2 bass, thinner for e4 treble)
-      ctx.strokeStyle = "rgba(230, 222, 210, 0.58)";
-      ctx.lineWidth = 1 + (5 - s.index) * 0.4;
+    // 5. Chord / Mode Header Pill above Fretboard
+    if (activeChordLabel) {
+      ctx.fillStyle = "rgba(212, 168, 83, 0.18)";
+      ctx.strokeStyle = "rgba(212, 168, 83, 0.55)";
+      ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.moveTo(sx, padTop);
-      ctx.lineTo(sx, padTop + boardH);
+      ctx.roundRect(m.neckLeft, 12, 150, 30, 8);
+      ctx.fill();
       ctx.stroke();
 
-      // String name above nut
-      ctx.fillStyle = s.colorHex;
-      ctx.font = "700 11px -apple-system, sans-serif";
+      ctx.fillStyle = "#f2ebe1";
+      ctx.font = "800 13px -apple-system, sans-serif";
       ctx.textAlign = "center";
-      ctx.fillText(s.name, sx, padTop - 9);
+      ctx.fillText(`STRUM: ${activeChordLabel}`, m.neckLeft + 75, 31.5);
     }
 
-    // Draw target & active fret markers directly on the aligned string column
+    // 6. Target & Active Fret Markers
     const drawMarker = (midi: number, isActive: boolean) => {
       const mapped = mapMidiToGuitarStringFret(midi, targetStringMap?.get(midi));
-      const lane = lanes[mapped.stringIndex];
-      if (!lane) return;
-      const sx = lane.x + lane.width * 0.5;
-      const sy =
+      const row = GUITAR_STRINGS.length - 1 - mapped.stringIndex;
+      const sy = m.neckTop + (row + 0.5) * m.rowH;
+      const sx =
         mapped.fret === 0
-          ? padTop - 11
-          : padTop + (Math.min(VISIBLE_FRETS, mapped.fret) - 0.5) * fretH;
+          ? m.neckLeft - 14
+          : m.neckLeft + (Math.min(FRET_COUNT, mapped.fret) - 0.5) * m.fretW;
       const s = GUITAR_STRINGS[mapped.stringIndex];
 
       ctx.beginPath();
-      ctx.arc(sx, sy, isActive ? 11 : 10, 0, Math.PI * 2);
+      ctx.arc(sx, sy, isActive ? 14 : 12.5, 0, Math.PI * 2);
       ctx.fillStyle = isActive ? "#ffffff" : s.colorHex;
       ctx.fill();
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 2.5;
       ctx.strokeStyle = isActive ? s.colorHex : "#161311";
       ctx.stroke();
 
       ctx.fillStyle = "#161311";
-      ctx.font = "800 10.5px -apple-system, sans-serif";
+      ctx.font = "800 11.5px -apple-system, sans-serif";
       ctx.textAlign = "center";
-      ctx.fillText(String(mapped.fret), sx, sy + 3.5);
+      ctx.fillText(String(mapped.fret), sx, sy + 4);
     };
 
     for (const midi of targetMidis) {

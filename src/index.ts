@@ -775,19 +775,19 @@ function updateStageVisibility() {
   if (viewMode === "both") {
     staffContainer.style.display = isGuitar ? "none" : "block";
     staffContainer.classList.remove("full-stage");
-    canvas.style.display = isDrum ? "none" : "block";
+    canvas.style.display = isDrum || isGuitar ? "none" : "block";
     drumCanvas.style.display = isDrum ? "block" : "none";
     pianoCanvas.style.display = isDrum || isGuitar ? "none" : "block";
     guitarCanvas.style.display = isGuitar ? "block" : "none";
   } else if (viewMode === "waterfall") {
     staffContainer.style.display = "none";
     staffContainer.classList.remove("full-stage");
-    canvas.style.display = isDrum ? "none" : "block";
+    canvas.style.display = isDrum || isGuitar ? "none" : "block";
     drumCanvas.style.display = isDrum ? "block" : "none";
     pianoCanvas.style.display = isDrum || isGuitar ? "none" : "block";
     guitarCanvas.style.display = isGuitar ? "block" : "none";
   } else {
-    staffContainer.style.display = "block";
+    staffContainer.style.display = isGuitar ? "none" : "block";
     staffContainer.classList.add("full-stage");
     canvas.style.display = "none";
     drumCanvas.style.display = "none";
@@ -1344,6 +1344,7 @@ function gameLoop(now: number) {
         drumKitRenderer.triggerHit(n.midiNumber);
       } else if (currentInstrument === "guitar") {
         guitarSynth.playNote(n.midiNumber, n.duration, n.velocity ?? 96, (n.stringIndex ?? 0) * 0.016);
+        guitarRenderer.triggerStringHit(mapMidiToGuitarStringFret(n.midiNumber, n.stringIndex).stringIndex);
       } else {
         pianoSynth.playNote(n.midiNumber, n.duration, n.velocity ?? 92);
       }
@@ -1400,6 +1401,7 @@ function gameLoop(now: number) {
   const hasParticles =
     (useWebGL ? glWaterfall.hasActiveParticles() : waterfallRenderer.hasActiveParticles()) ||
     drumKitRenderer.hasActiveAnimations() ||
+    guitarRenderer.hasActiveAnimations() ||
     pianoRenderer.hasActiveAnimations();
   if (
     !forceRender &&
@@ -1648,6 +1650,8 @@ function gameLoop(now: number) {
       guitarCtx,
       guitarWidth,
       guitarHeight,
+      songNotes,
+      curTime,
       activeKeys,
       reusableTargetMidis,
       currentTheme,
