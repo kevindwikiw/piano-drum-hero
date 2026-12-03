@@ -22,7 +22,7 @@ import { PianoSynth } from "./audio/pianoSynth";
 import { collectNotesInWindow } from "./audio/demoPlayback";
 import { partitionSongHands } from "./song/handSplitter";
 import { assignSongFingering, getUpcomingHandGuide, type FingeringStyle } from "./song/fingering";
-import { computeSongDifficultyRating } from "./song/difficulty";
+import { computeSongDifficultyRating, getEffectiveTier } from "./song/difficulty";
 import { loadCustomSongs, saveCustomSong } from "./song/songLibrary";
 import { GameEngine, type HandPracticeMode } from "./game/GameEngine";
 import { calculateKeyPositions, PianoRenderer, type HandGuideState } from "./render/PianoRenderer";
@@ -961,26 +961,39 @@ function renderLauncher() {
   });
 
   const query = (launcherSearch?.value ?? "").trim().toLowerCase();
+  const allItemsList: { song: import("./song/types").Song; idx: number }[] = [];
+  const importedItems: { song: import("./song/types").Song; idx: number }[] = [];
   const groups = new Map<string, { label: string; items: { song: import("./song/types").Song; idx: number }[] }>();
   songs.forEach((song, idx) => {
     if (query && !song.title.toLowerCase().includes(query) && !song.artist.toLowerCase().includes(query)) {
       return;
     }
-    const key = song.tier ? `tier-${song.tier}` : "custom";
-    const label = song.tierLabel ?? (song.tier ? `Tier ${song.tier}` : "Custom & Community");
+    const entry = { song, idx };
+    allItemsList.push(entry);
+    if (!song.tier) importedItems.push(entry);
+
+    const effTier = getEffectiveTier(song);
+    const key = `tier-${effTier}`;
+    const label = song.tierLabel ?? `Tier ${effTier}`;
     let group = groups.get(key);
     if (!group) {
       group = { label, items: [] };
       groups.set(key, group);
     }
-    group.items.push({ song, idx });
+    group.items.push(entry);
   });
 
-  const tierRank = (k: string) => (k.startsWith("tier-") ? parseInt(k.slice(5), 10) || 99 : 999);
-  const sortedGroups = Array.from(groups.entries()).sort((a, b) => tierRank(a[0]) - tierRank(b[0]));
+  allItemsList.sort((a, b) => getEffectiveTier(a.song) - getEffectiveTier(b.song));
+  const tierRank = (k: string) => (k === "all" ? 0 : k.startsWith("tier-") ? parseInt(k.slice(5), 10) || 99 : 999);
+  const sortedGroups = [
+    ["all", { label: "All", items: allItemsList }] as const,
+    ...Array.from(groups.entries()).sort((a, b) => tierRank(a[0]) - tierRank(b[0])),
+    ...(importedItems.length > 0 ? [["imported", { label: "ⓘ Imported", items: importedItems }] as const] : []),
+  ];
+  const groupMap = new Map(sortedGroups);
 
-  if (!groups.has(activeLauncherTier)) {
-    activeLauncherTier = sortedGroups[0]?.[0] ?? "tier-1";
+  if (!groupMap.has(activeLauncherTier)) {
+    activeLauncherTier = "all";
   }
 
   launcherTiers.innerHTML = "";
@@ -998,7 +1011,7 @@ function renderLauncher() {
   }
 
   launcherSongs.innerHTML = "";
-  const activeGroup = groups.get(activeLauncherTier);
+  const activeGroup = groupMap.get(activeLauncherTier);
   const allItems = activeGroup?.items ?? [];
   const visibleItems = allItems.slice(0, launcherPageSize);
   const currentIdx = parseInt(selectSong.value, 10);

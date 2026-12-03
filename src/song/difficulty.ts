@@ -173,3 +173,15 @@ export function arrangeSongForDifficulty(
   byLevel[level] = arranged;
   return arranged;
 }
+
+/**
+ * Returns the song's explicit tier (1-3) or auto-classifies imported MIDI songs
+ * from their 1-5 star difficulty rating (1-2★ -> Tier 1, 3★ -> Tier 2, 4-5★ -> Tier 3).
+ */
+export function getEffectiveTier(song: Song): 1 | 2 | 3 {
+  if (song.tier === 1 || song.tier === 2 || song.tier === 3) return song.tier;
+  const stars = computeSongDifficultyRating(song);
+  if (stars <= 2) return 1;
+  if (stars === 3) return 2;
+  return 3;
+}
