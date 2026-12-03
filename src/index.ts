@@ -67,8 +67,17 @@ const launcherSongs = document.getElementById("launcher-songs") as HTMLDivElemen
 const adminOverlay = document.getElementById("admin-overlay") as HTMLDivElement | null;
 const btnAdminBack = document.getElementById("btn-admin-back") as HTMLButtonElement | null;
 const adminLoginBox = document.getElementById("admin-login-box") as HTMLDivElement | null;
+const adminUnlockStep = document.getElementById("admin-unlock-step") as HTMLDivElement | null;
+const adminUserStep = document.getElementById("admin-user-step") as HTMLDivElement | null;
 const adminKeyInput = document.getElementById("admin-key-input") as HTMLInputElement | null;
+const btnAdminUnlock = document.getElementById("btn-admin-unlock") as HTMLButtonElement | null;
+const adminUserInput = document.getElementById("admin-user-input") as HTMLInputElement | null;
+const adminPassInput = document.getElementById("admin-pass-input") as HTMLInputElement | null;
 const btnAdminLogin = document.getElementById("btn-admin-login") as HTMLButtonElement | null;
+const adminAuthError = document.getElementById("admin-auth-error") as HTMLDivElement | null;
+const adminSessionBar = document.getElementById("admin-session-bar") as HTMLDivElement | null;
+const adminUserBadge = document.getElementById("admin-user-badge") as HTMLSpanElement | null;
+const btnAdminLogout = document.getElementById("btn-admin-logout") as HTMLButtonElement | null;
 const adminList = document.getElementById("admin-list") as HTMLDivElement | null;
 const rowHand = document.getElementById("row-hand") as HTMLElement | null;
 const rowFingering = document.getElementById("row-fingering") as HTMLElement | null;
@@ -1016,68 +1025,85 @@ function navigateTo(route: "/stage" | "/play", params?: Record<string, string>) 
   if (window.location.pathname + window.location.search !== target) {
     window.history.pushState(null, "", target);
   }
-  let activeAdminKey = "";
-
-function renderAdminList() {
-  if (!adminList) return;
-  adminList.innerHTML = "";
-  if (songs.length === 0) {
-    adminList.innerHTML = `<div style="color:var(--text-muted);font-size:13px;padding:12px;">No songs found.</div>`;
-    return;
-  }
-  for (const s of songs) {
-    const row = document.createElement("div");
-    const tag = !s.tier ? "ⓘ Imported" : `Tier ${s.tier}`;
-    row.style.cssText = "display:flex;gap:8px;align-items:center;padding:8px;border:1px solid var(--badge-border);border-radius:10px;background:var(--badge-bg);flex-wrap:wrap;";
-    row.innerHTML = `
-      <input type="text" class="launcher-search admin-title" value="${s.title.replace(/"/g, "&quot;")}" placeholder="Judul lagu" style="flex:1.4;min-width:140px;padding:6px 8px;font-size:12px;" />
-      <input type="text" class="launcher-search admin-artist" value="${s.artist.replace(/"/g, "&quot;")}" placeholder="Pembuat" style="flex:1;min-width:110px;padding:6px 8px;font-size:12px;" />
-      <input type="number" class="launcher-search admin-bpm" value="${Math.round(s.bpm)}" min="20" max="300" style="width:68px;padding:6px 8px;font-size:12px;" title="BPM" />
-      <span class="song-card-info" style="min-width:68px;text-align:center;">${tag}</span>
-      <button type="button" class="primary admin-save" style="min-width:64px;padding:6px 10px;">Save</button>
-    `;
-    const saveBtn = row.querySelector<HTMLButtonElement>(".admin-save")!;
-    saveBtn.addEventListener("click", async () => {
-      const nextTitle = row.querySelector<HTMLInputElement>(".admin-title")!.value.trim();
-      const nextArtist = row.querySelector<HTMLInputElement>(".admin-artist")!.value.trim();
-      const nextBpm = Math.max(20, Math.min(300, parseInt(row.querySelector<HTMLInputElement>(".admin-bpm")!.value, 10) || s.bpm));
-      if (!nextTitle) return;
-      s.title = nextTitle;
-      s.artist = nextArtist || s.artist;
-      s.bpm = nextBpm;
-      saveBtn.textContent = "...";
-      try {
-        const res = await fetch(`/api/songs/${encodeURIComponent(s.id)}`, {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json", "x-admin-key": activeAdminKey },
-          body: JSON.stringify({ title: s.title, artist: s.artist, bpm: s.bpm }),
-        });
-        if (!res.ok && s.tracks.length > 0) {
-          await fetch("/api/songs", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(s),
-          });
-        }
-      } catch {
-        // ignore if offline
-      }
-      saveBtn.textContent = "Saved";
-      populateSongSelector();
-      updateSongButtonLabel();
-      window.setTimeout(() => { saveBtn.textContent = "Save"; }, 1200);
-    });
-    adminList.appendChild(row);
-  }
 }
 
-btnAdminLogin?.addEventListener("click", () => {
-  const key = adminKeyInput?.value.trim() ?? "";
-  if (!key) return;
-  activeAdminKey = key;
+let activeUnlockToken = "";
+let activeAdminToken = "";
+
+function setAdminError(msg: string) {
+  if (!adminAuthError) return;
+  adminAuthError.textContent = msg;
+  adminAuthError.style.display = msg ? "block" : "none";
+}
+
+function showAdminSession(user: string) {
+  setAdminError("");
   if (adminLoginBox) adminLoginBox.style.display = "none";
+  if (adminSessionBar) adminSessionBar.style.display = "flex";
+  if (adminUserBadge) adminUserBadge.textContent = `Signed in as ${user}`;
   if (adminList) adminList.style.display = "grid";
   renderAdminList();
+}
+
+btnAdminUnlock?.addEventListener("click", async () => {
+  const key = adminKeyInput?.value.trim() ?? "";
+  if (!key) return;
+  setAdminError("");
+  try {
+    const res = await fetch("/api/admin/unlock", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ key }),
+    });
+    const data = (await res.json()) as { unlockToken?: string; error?: string };
+    if (!res.ok || !data.unlockToken) {
+      setAdminError(data.error || "Invalid unlock key");
+      return;
+    }
+    activeUnlockToken = data.unlockToken;
+    if (adminUnlockStep) adminUnlockStep.style.display = "none";
+    if (adminUserStep) adminUserStep.style.display = "flex";
+    adminUserInput?.focus();
+  } catch {
+    setAdminError("Network error");
+  }
+});
+
+btnAdminLogin?.addEventListener("click", async () => {
+  const username = adminUserInput?.value.trim() ?? "";
+  const password = adminPassInput?.value ?? "";
+  if (!username || !password) return;
+  setAdminError("");
+  try {
+    const res = await fetch("/api/admin/login", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ unlockToken: activeUnlockToken, username, password }),
+    });
+    const data = (await res.json()) as { ok?: boolean; user?: string; token?: string; error?: string };
+    if (!res.ok || !data.ok) {
+      setAdminError(data.error || "Login failed");
+      return;
+    }
+    activeAdminToken = data.token ?? "";
+    showAdminSession(data.user || username);
+  } catch {
+    setAdminError("Network error");
+  }
+});
+
+btnAdminLogout?.addEventListener("click", async () => {
+  await fetch("/api/admin/logout", { method: "POST", credentials: "same-origin" }).catch(() => {});
+  activeUnlockToken = "";
+  activeAdminToken = "";
+  if (adminKeyInput) adminKeyInput.value = "";
+  if (adminPassInput) adminPassInput.value = "";
+  if (adminSessionBar) adminSessionBar.style.display = "none";
+  if (adminList) adminList.style.display = "none";
+  if (adminLoginBox) adminLoginBox.style.display = "flex";
+  if (adminUnlockStep) adminUnlockStep.style.display = "flex";
+  if (adminUserStep) adminUserStep.style.display = "none";
 });
 
 btnAdminBack?.addEventListener("click", () => {
@@ -1085,7 +1111,6 @@ btnAdminBack?.addEventListener("click", () => {
 });
 
 syncRouteFromLocation();
-}
 
 function syncRouteFromLocation() {
   const path = window.location.pathname;
@@ -1153,8 +1178,6 @@ btnCloseLauncher.addEventListener("click", () => {
   navigateTo("/play", { inst: currentInstrument, song: s?.id ?? "" });
 });
 
-let activeAdminKey = "";
-
 function renderAdminList() {
   if (!adminList) return;
   adminList.innerHTML = "";
@@ -1186,7 +1209,11 @@ function renderAdminList() {
       try {
         const res = await fetch(`/api/songs/${encodeURIComponent(s.id)}`, {
           method: "PATCH",
-          headers: { "Content-Type": "application/json", "x-admin-key": activeAdminKey },
+          credentials: "same-origin",
+          headers: {
+            "Content-Type": "application/json",
+            ...(activeAdminToken ? { Authorization: `Bearer ${activeAdminToken}` } : {}),
+          },
           body: JSON.stringify({ title: s.title, artist: s.artist, bpm: s.bpm }),
         });
         if (!res.ok && s.tracks.length > 0) {
@@ -1208,13 +1235,65 @@ function renderAdminList() {
   }
 }
 
-btnAdminLogin?.addEventListener("click", () => {
+btnAdminUnlock?.addEventListener("click", async () => {
   const key = adminKeyInput?.value.trim() ?? "";
   if (!key) return;
-  activeAdminKey = key;
-  if (adminLoginBox) adminLoginBox.style.display = "none";
-  if (adminList) adminList.style.display = "grid";
-  renderAdminList();
+  setAdminError("");
+  try {
+    const res = await fetch("/api/admin/unlock", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ key }),
+    });
+    const data = (await res.json()) as { unlockToken?: string; error?: string };
+    if (!res.ok || !data.unlockToken) {
+      setAdminError(data.error || "Invalid unlock key");
+      return;
+    }
+    activeUnlockToken = data.unlockToken;
+    if (adminUnlockStep) adminUnlockStep.style.display = "none";
+    if (adminUserStep) adminUserStep.style.display = "flex";
+    adminUserInput?.focus();
+  } catch {
+    setAdminError("Network error");
+  }
+});
+
+btnAdminLogin?.addEventListener("click", async () => {
+  const username = adminUserInput?.value.trim() ?? "";
+  const password = adminPassInput?.value ?? "";
+  if (!username || !password) return;
+  setAdminError("");
+  try {
+    const res = await fetch("/api/admin/login", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ unlockToken: activeUnlockToken, username, password }),
+    });
+    const data = (await res.json()) as { ok?: boolean; user?: string; token?: string; error?: string };
+    if (!res.ok || !data.ok) {
+      setAdminError(data.error || "Login failed");
+      return;
+    }
+    activeAdminToken = data.token ?? "";
+    showAdminSession(data.user || username);
+  } catch {
+    setAdminError("Network error");
+  }
+});
+
+btnAdminLogout?.addEventListener("click", async () => {
+  await fetch("/api/admin/logout", { method: "POST", credentials: "same-origin" }).catch(() => {});
+  activeUnlockToken = "";
+  activeAdminToken = "";
+  if (adminKeyInput) adminKeyInput.value = "";
+  if (adminPassInput) adminPassInput.value = "";
+  if (adminSessionBar) adminSessionBar.style.display = "none";
+  if (adminList) adminList.style.display = "none";
+  if (adminLoginBox) adminLoginBox.style.display = "flex";
+  if (adminUnlockStep) adminUnlockStep.style.display = "flex";
+  if (adminUserStep) adminUserStep.style.display = "none";
 });
 
 btnAdminBack?.addEventListener("click", () => {

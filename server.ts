@@ -1,5 +1,16 @@
 import { createClient, type Client } from "@libsql/client";
 import { join } from "node:path";
+import {
+  checkRateLimit,
+  clearAttempts,
+  extractSessionToken,
+  issueSessionToken,
+  issueUnlockToken,
+  recordFailedAttempt,
+  safeEqual,
+  verifySessionToken,
+  verifyUnlockToken,
+} from "./src/server/adminAuth";
 
 const PORT = Number(process.env.PORT || 8080);
 const DIST_DIR = join(import.meta.dir, "dist");
@@ -153,9 +164,74 @@ Bun.serve({
       }
     }
 
-    if (url.pathname.startsWith("/api/songs/") && req.method === "PATCH") {
+    if (url.pathname === "/api/admin/unlock" && req.method === "POST") {
+      const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
+      const rl = checkRateLimit(ip);
+      if (!rl.allowed) {
+        return jsonResponse({ error: `Too many attempts. Retry in ${rl.retryAfterSec}s` }, 429);
+      }
+      const body = (await req.json().catch(() => ({}))) as { key?: string };
       const adminKey = process.env.ADMIN_KEY || "admin123";
-      if (req.headers.get("x-admin-key") !== adminKey) {
+      if (!safeEqual(String(body.key ?? ""), adminKey)) {
+        recordFailedAttempt(ip);
+        return jsonResponse({ error: "Invalid unlock key" }, 401);
+      }
+      clearAttempts(ip);
+      return jsonResponse({ ok: true, unlockToken: issueUnlockToken() });
+    }
+
+    if (url.pathname === "/api/admin/login" && req.method === "POST") {
+      const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
+      const rl = checkRateLimit(ip);
+      if (!rl.allowed) {
+        return jsonResponse({ error: `Too many attempts. Retry in ${rl.retryAfterSec}s` }, 429);
+      }
+      const body = (await req.json().catch(() => ({}))) as {
+        unlockToken?: string;
+        username?: string;
+        password?: string;
+      };
+      if (!verifyUnlockToken(String(body.unlockToken ?? ""))) {
+        return jsonResponse({ error: "Unlock key expired or invalid" }, 401);
+      }
+      const expectedUser = process.env.ADMIN_USER || "admin";
+      const expectedPass = process.env.ADMIN_PASSWORD || "admin123";
+      const userOk = safeEqual(String(body.username ?? "").trim(), expectedUser);
+      const passOk = safeEqual(String(body.password ?? ""), expectedPass);
+      if (!userOk || !passOk) {
+        recordFailedAttempt(ip);
+        return jsonResponse({ error: "Invalid username or password" }, 401);
+      }
+      clearAttempts(ip);
+      const token = issueSessionToken(expectedUser);
+      return new Response(JSON.stringify({ ok: true, user: expectedUser, token }), {
+        status: 200,
+        headers: {
+          "Content-Type": "application/json",
+          "Set-Cookie": `admin_session=${encodeURIComponent(token)}; HttpOnly; SameSite=Strict; Path=/; Max-Age=7200`,
+        },
+      });
+    }
+
+    if (url.pathname === "/api/admin/me" && req.method === "GET") {
+      const session = verifySessionToken(extractSessionToken(req));
+      if (!session) return jsonResponse({ error: "Unauthorized" }, 401);
+      return jsonResponse({ ok: true, user: session.user });
+    }
+
+    if (url.pathname === "/api/admin/logout" && req.method === "POST") {
+      return new Response(JSON.stringify({ ok: true }), {
+        status: 200,
+        headers: {
+          "Content-Type": "application/json",
+          "Set-Cookie": "admin_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0",
+        },
+      });
+    }
+
+    if (url.pathname.startsWith("/api/songs/") && req.method === "PATCH") {
+      const session = verifySessionToken(extractSessionToken(req));
+      if (!session) {
         return jsonResponse({ error: "Unauthorized" }, 401);
       }
       const id = decodeURIComponent(url.pathname.slice("/api/songs/".length));

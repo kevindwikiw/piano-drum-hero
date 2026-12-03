@@ -1541,9 +1541,21 @@
         </div>
         <button type="button" id="btn-admin-back" class="subtle">← Stage</button>
       </div>
-      <div id="admin-login-box" style="display:flex;gap:8px;align-items:center;">
-        <input type="password" id="admin-key-input" class="launcher-search" placeholder="Enter admin passcode..." style="flex:1;" />
-        <button type="button" id="btn-admin-login" class="primary">Unlock</button>
+      <div id="admin-login-box" style="display:flex;flex-direction:column;gap:8px;">
+        <div id="admin-unlock-step" style="display:flex;gap:8px;align-items:center;">
+          <input type="password" id="admin-key-input" class="launcher-search" placeholder="Step 1: Enter unlock key..." style="flex:1;" autocomplete="off" />
+          <button type="button" id="btn-admin-unlock" class="primary">Unlock</button>
+        </div>
+        <div id="admin-user-step" style="display:none;gap:8px;align-items:center;flex-wrap:wrap;">
+          <input type="text" id="admin-user-input" class="launcher-search" placeholder="Username" style="flex:1;min-width:120px;" autocomplete="username" />
+          <input type="password" id="admin-pass-input" class="launcher-search" placeholder="Password" style="flex:1;min-width:120px;" autocomplete="current-password" />
+          <button type="button" id="btn-admin-login" class="primary">Login</button>
+        </div>
+        <div id="admin-auth-error" style="display:none;color:#f87171;font-size:12px;"></div>
+      </div>
+      <div id="admin-session-bar" style="display:none;justify-content:space-between;align-items:center;padding:4px 0;">
+        <span id="admin-user-badge" style="font-size:12px;color:var(--text-muted);"></span>
+        <button type="button" id="btn-admin-logout" class="subtle" style="font-size:12px;padding:4px 10px;">Logout</button>
       </div>
       <div id="admin-list" class="launcher-songs" style="display:none;grid-template-columns:1fr;"></div>
     </div>
