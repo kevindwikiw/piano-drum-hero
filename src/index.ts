@@ -907,7 +907,7 @@ function updateSongButtonLabel() {
   const s = songs[idx];
   if (s && btnOpenLauncher) {
     const lv = computeSongDifficultyRating(s);
-    btnOpenLauncher.textContent = `[Lv.${lv}] ${s.title} ▾`;
+    btnOpenLauncher.textContent = `[Lv.${lv}] ${s.title}`;
   }
 }
 
