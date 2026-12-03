@@ -36,13 +36,15 @@ describe("Real 6-String Guitar Mode", () => {
     }
   });
 
-  test("hit-tests open and fretted positions on the 6-string fretboard", () => {
-    // Top row is e4 (64), bottom row is E2 (40)
-    const openHighE = hitTestGuitarFretboard(20, 20, 800, 156);
-    expect(openHighE).toBe(64);
-
-    const openLowE = hitTestGuitarFretboard(20, 136, 800, 156);
+  test("hit-tests open and fretted positions on the 6-string vertical fretboard", () => {
+    const lanes = calculateGuitarLanePositions(800);
+    // String 0 (E2 = 40) open above nut (y=12)
+    const openLowE = hitTestGuitarFretboard(lanes[0].x + lanes[0].width * 0.5, 12, 800, 156);
     expect(openLowE).toBe(40);
+
+    // String 5 (e4 = 64) open above nut (y=12)
+    const openHighE = hitTestGuitarFretboard(lanes[5].x + lanes[5].width * 0.5, 12, 800, 156);
+    expect(openHighE).toBe(64);
   });
 
   test("provides ranked Tier 1-3 starter guitar songs", () => {
