@@ -1,4 +1,4 @@
-const CACHE_NAME = "piano-drum-hero-v20";
+const CACHE_NAME = "piano-drum-hero-v21";
 const PRECACHE_URLS = ["/", "/manifest.json", "/icon.svg"];
 
 self.addEventListener("install", (event) => {

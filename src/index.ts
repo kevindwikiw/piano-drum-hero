@@ -968,8 +968,12 @@ function renderLauncher() {
     card.style.setProperty("--i", cardIdx.toString());
     const lv = computeSongDifficultyRating(song);
     const dur = Math.round(song.duration);
+    const infoTag = !song.tier ? `<span class="song-card-info" title="Imported MIDI / MusicXML">ⓘ Imported</span>` : "";
     card.innerHTML = `
-      <div class="song-card-badge lv-${lv}">LEVEL ${lv}</div>
+      <div class="song-card-top">
+        <span class="song-card-badge lv-${lv}">Lv. ${lv}</span>
+        ${infoTag}
+      </div>
       <div class="song-card-title">${song.title}</div>
       <div class="song-card-meta">${song.artist} · ${song.bpm} BPM · ${dur}s</div>
     `;
