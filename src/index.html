@@ -1541,38 +1541,84 @@
         </div>
         <button type="button" id="btn-admin-back" class="subtle">← Stage</button>
       </div>
-      <div id="admin-login-box" style="display:flex;flex-direction:column;gap:12px;align-items:center;">
-        <div id="admin-unlock-step" style="display:flex;flex-direction:column;gap:14px;align-items:center;padding:8px 0;">
-          <div style="font-size:13px;color:var(--text-muted);letter-spacing:0.02em;">Enter 6-digit Security PIN</div>
-          <div id="admin-pin-dots" style="display:flex;gap:12px;justify-content:center;">
-            <span class="pin-dot" style="width:12px;height:12px;border-radius:50%;border:1.5px solid var(--badge-border);background:transparent;transition:background .15s,transform .15s;"></span>
-            <span class="pin-dot" style="width:12px;height:12px;border-radius:50%;border:1.5px solid var(--badge-border);background:transparent;transition:background .15s,transform .15s;"></span>
-            <span class="pin-dot" style="width:12px;height:12px;border-radius:50%;border:1.5px solid var(--badge-border);background:transparent;transition:background .15s,transform .15s;"></span>
-            <span class="pin-dot" style="width:12px;height:12px;border-radius:50%;border:1.5px solid var(--badge-border);background:transparent;transition:background .15s,transform .15s;"></span>
-            <span class="pin-dot" style="width:12px;height:12px;border-radius:50%;border:1.5px solid var(--badge-border);background:transparent;transition:background .15s,transform .15s;"></span>
-            <span class="pin-dot" style="width:12px;height:12px;border-radius:50%;border:1.5px solid var(--badge-border);background:transparent;transition:background .15s,transform .15s;"></span>
+      <style>
+        .pin-key-btn {
+          height: 54px;
+          width: 54px;
+          border-radius: 50%;
+          font-size: 19px;
+          font-weight: 500;
+          font-variant-numeric: tabular-nums;
+          border: 1px solid var(--badge-border);
+          background: rgba(255, 255, 255, 0.04);
+          color: var(--text-primary, #f3f4f6);
+          cursor: pointer;
+          transition: transform 120ms cubic-bezier(0.22, 1, 0.36, 1), background 150ms ease, border-color 150ms ease;
+          user-select: none;
+        }
+        .pin-key-btn:hover { background: rgba(255, 255, 255, 0.09); border-color: rgba(255, 255, 255, 0.22); }
+        .pin-key-btn:active { transform: scale(0.93); background: rgba(255, 255, 255, 0.14); }
+        .pin-key-muted { font-size: 12px; color: var(--text-muted); background: transparent; border-color: transparent; }
+        .pin-key-muted:hover { background: rgba(255, 255, 255, 0.05); border-color: transparent; }
+        #admin-user-step {
+          display: none;
+          flex-direction: column;
+          gap: 10px;
+          width: 100%;
+          max-width: 320px;
+          margin: 8px auto 0;
+        }
+        #admin-user-step input {
+          width: 100%;
+          height: 40px;
+          padding: 0 12px;
+          font-size: 13px;
+          border-radius: 10px;
+          box-sizing: border-box;
+        }
+        #btn-admin-login {
+          width: 100%;
+          height: 40px;
+          font-size: 13px;
+          font-weight: 600;
+          border-radius: 10px;
+          transition: transform 120ms cubic-bezier(0.22, 1, 0.36, 1), opacity 150ms ease;
+        }
+        #btn-admin-login:active { transform: scale(0.98); }
+      </style>
+      <div id="admin-login-box" style="display:flex;flex-direction:column;gap:14px;align-items:center;padding:12px 0;">
+        <div id="admin-unlock-step" style="display:flex;flex-direction:column;gap:16px;align-items:center;">
+          <div style="font-size:12px;font-weight:500;color:var(--text-muted);letter-spacing:0.04em;text-transform:uppercase;">Security PIN</div>
+          <div id="admin-pin-dots" style="display:flex;gap:14px;justify-content:center;padding:2px 0;">
+            <span class="pin-dot" style="width:11px;height:11px;border-radius:50%;border:1.5px solid var(--badge-border);background:transparent;transition:background 140ms ease,transform 140ms cubic-bezier(0.22, 1, 0.36, 1),border-color 140ms ease;"></span>
+            <span class="pin-dot" style="width:11px;height:11px;border-radius:50%;border:1.5px solid var(--badge-border);background:transparent;transition:background 140ms ease,transform 140ms cubic-bezier(0.22, 1, 0.36, 1),border-color 140ms ease;"></span>
+            <span class="pin-dot" style="width:11px;height:11px;border-radius:50%;border:1.5px solid var(--badge-border);background:transparent;transition:background 140ms ease,transform 140ms cubic-bezier(0.22, 1, 0.36, 1),border-color 140ms ease;"></span>
+            <span class="pin-dot" style="width:11px;height:11px;border-radius:50%;border:1.5px solid var(--badge-border);background:transparent;transition:background 140ms ease,transform 140ms cubic-bezier(0.22, 1, 0.36, 1),border-color 140ms ease;"></span>
+            <span class="pin-dot" style="width:11px;height:11px;border-radius:50%;border:1.5px solid var(--badge-border);background:transparent;transition:background 140ms ease,transform 140ms cubic-bezier(0.22, 1, 0.36, 1),border-color 140ms ease;"></span>
+            <span class="pin-dot" style="width:11px;height:11px;border-radius:50%;border:1.5px solid var(--badge-border);background:transparent;transition:background 140ms ease,transform 140ms cubic-bezier(0.22, 1, 0.36, 1),border-color 140ms ease;"></span>
           </div>
-          <div id="admin-pin-pad" style="display:grid;grid-template-columns:repeat(3,64px);gap:10px;justify-content:center;">
-            <button type="button" class="subtle pin-key" data-digit="1" style="height:52px;font-size:18px;font-weight:600;border-radius:50%;">1</button>
-            <button type="button" class="subtle pin-key" data-digit="2" style="height:52px;font-size:18px;font-weight:600;border-radius:50%;">2</button>
-            <button type="button" class="subtle pin-key" data-digit="3" style="height:52px;font-size:18px;font-weight:600;border-radius:50%;">3</button>
-            <button type="button" class="subtle pin-key" data-digit="4" style="height:52px;font-size:18px;font-weight:600;border-radius:50%;">4</button>
-            <button type="button" class="subtle pin-key" data-digit="5" style="height:52px;font-size:18px;font-weight:600;border-radius:50%;">5</button>
-            <button type="button" class="subtle pin-key" data-digit="6" style="height:52px;font-size:18px;font-weight:600;border-radius:50%;">6</button>
-            <button type="button" class="subtle pin-key" data-digit="7" style="height:52px;font-size:18px;font-weight:600;border-radius:50%;">7</button>
-            <button type="button" class="subtle pin-key" data-digit="8" style="height:52px;font-size:18px;font-weight:600;border-radius:50%;">8</button>
-            <button type="button" class="subtle pin-key" data-digit="9" style="height:52px;font-size:18px;font-weight:600;border-radius:50%;">9</button>
-            <button type="button" id="btn-pin-clear" class="subtle" style="height:52px;font-size:12px;border-radius:50%;">Clear</button>
-            <button type="button" class="subtle pin-key" data-digit="0" style="height:52px;font-size:18px;font-weight:600;border-radius:50%;">0</button>
-            <button type="button" id="btn-pin-back" class="subtle" style="height:52px;font-size:16px;border-radius:50%;">⌫</button>
+          <div id="admin-pin-pad" style="display:grid;grid-template-columns:repeat(3,54px);gap:12px;justify-content:center;">
+            <button type="button" class="pin-key-btn pin-key" data-digit="1">1</button>
+            <button type="button" class="pin-key-btn pin-key" data-digit="2">2</button>
+            <button type="button" class="pin-key-btn pin-key" data-digit="3">3</button>
+            <button type="button" class="pin-key-btn pin-key" data-digit="4">4</button>
+            <button type="button" class="pin-key-btn pin-key" data-digit="5">5</button>
+            <button type="button" class="pin-key-btn pin-key" data-digit="6">6</button>
+            <button type="button" class="pin-key-btn pin-key" data-digit="7">7</button>
+            <button type="button" class="pin-key-btn pin-key" data-digit="8">8</button>
+            <button type="button" class="pin-key-btn pin-key" data-digit="9">9</button>
+            <button type="button" id="btn-pin-clear" class="pin-key-btn pin-key-muted">Clear</button>
+            <button type="button" class="pin-key-btn pin-key" data-digit="0">0</button>
+            <button type="button" id="btn-pin-back" class="pin-key-btn pin-key-muted" aria-label="Backspace">⌫</button>
           </div>
         </div>
-        <div id="admin-user-step" style="display:none;gap:8px;align-items:center;flex-wrap:wrap;width:100%;">
-          <input type="text" id="admin-user-input" class="launcher-search" placeholder="Username" style="flex:1;min-width:120px;" autocomplete="username" />
-          <input type="password" id="admin-pass-input" class="launcher-search" placeholder="Password" style="flex:1;min-width:120px;" autocomplete="current-password" />
-          <button type="button" id="btn-admin-login" class="primary">Login</button>
+        <div id="admin-user-step">
+          <div style="font-size:12px;font-weight:500;color:var(--text-muted);letter-spacing:0.04em;text-transform:uppercase;text-align:center;margin-bottom:2px;">Admin Sign In</div>
+          <input type="text" id="admin-user-input" class="launcher-search" placeholder="Username" autocomplete="username" />
+          <input type="password" id="admin-pass-input" class="launcher-search" placeholder="Password" autocomplete="current-password" />
+          <button type="button" id="btn-admin-login" class="primary">Sign In</button>
         </div>
-        <div id="admin-auth-error" style="display:none;color:#f87171;font-size:12px;"></div>
+        <div id="admin-auth-error" style="display:none;color:#f87171;font-size:12px;text-align:center;"></div>
       </div>
       <div id="admin-session-bar" style="display:none;justify-content:space-between;align-items:center;padding:4px 0;">
         <span id="admin-user-badge" style="font-size:12px;color:var(--text-muted);"></span>
