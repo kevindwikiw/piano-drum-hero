@@ -85,15 +85,37 @@ export class GuitarStaffRenderer {
       }
     }
 
-    // Playhead
+    // Playhead (matching Piano Staff halo + triangles)
     const hasActiveTarget = Boolean(activeTargetMidis && activeTargetMidis.size > 0);
     const cursorColor = hasActiveTarget ? theme.staffPlayheadActive : theme.staffPlayheadIdle;
+    ctx.strokeStyle = hasActiveTarget ? theme.staffPlayheadHaloActive : theme.staffPlayheadHaloIdle;
+    ctx.lineWidth = hasActiveTarget ? 6 : 4;
+    ctx.beginPath();
+    ctx.moveTo(playheadX, 6);
+    ctx.lineTo(playheadX, height - 6);
+    ctx.stroke();
+
     ctx.strokeStyle = cursorColor;
     ctx.lineWidth = hasActiveTarget ? 2.2 : 1.5;
     ctx.beginPath();
-    ctx.moveTo(playheadX, 4);
-    ctx.lineTo(playheadX, height - 4);
+    ctx.moveTo(playheadX, 6);
+    ctx.lineTo(playheadX, height - 6);
     ctx.stroke();
+
+    ctx.fillStyle = cursorColor;
+    ctx.beginPath();
+    ctx.moveTo(playheadX, 6);
+    ctx.lineTo(playheadX - 4, 1.5);
+    ctx.lineTo(playheadX + 4, 1.5);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.moveTo(playheadX, height - 6);
+    ctx.lineTo(playheadX - 4, height - 2);
+    ctx.lineTo(playheadX + 4, height - 2);
+    ctx.closePath();
+    ctx.fill();
 
     // Notes (standard guitar notation sounds 1 octave lower, so written pitch = midi + 12)
     const maxDur = getCachedMaxDuration(notes);
