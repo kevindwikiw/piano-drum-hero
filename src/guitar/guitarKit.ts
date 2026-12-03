@@ -8,12 +8,12 @@ export interface GuitarStringDef {
 }
 
 export const GUITAR_STRINGS: readonly GuitarStringDef[] = [
-  { index: 0, name: "E2", openMidi: 40, colorHex: "#e06c75", rgb: [0.88, 0.42, 0.46] },
-  { index: 1, name: "A2", openMidi: 45, colorHex: "#e5c07b", rgb: [0.90, 0.75, 0.48] },
-  { index: 2, name: "D3", openMidi: 50, colorHex: "#98c379", rgb: [0.60, 0.76, 0.47] },
-  { index: 3, name: "G3", openMidi: 55, colorHex: "#56b6c2", rgb: [0.34, 0.71, 0.76] },
-  { index: 4, name: "B3", openMidi: 59, colorHex: "#61afef", rgb: [0.38, 0.69, 0.94] },
-  { index: 5, name: "e4", openMidi: 64, colorHex: "#c678dd", rgb: [0.78, 0.47, 0.87] },
+  { index: 0, name: "E2", openMidi: 40, colorHex: "#e05a47", rgb: [0.88, 0.35, 0.28] }, // Red: Bass Anchor
+  { index: 1, name: "A2", openMidi: 45, colorHex: "#e59838", rgb: [0.90, 0.60, 0.22] }, // Orange: Warm Pulse
+  { index: 2, name: "D3", openMidi: 50, colorHex: "#e5c547", rgb: [0.90, 0.77, 0.28] }, // Yellow: Bright Rhythm
+  { index: 3, name: "G3", openMidi: 55, colorHex: "#4cae73", rgb: [0.30, 0.68, 0.45] }, // Green: Mid Balance
+  { index: 4, name: "B3", openMidi: 59, colorHex: "#4a90d9", rgb: [0.29, 0.56, 0.85] }, // Blue: Melodic Calm
+  { index: 5, name: "e4", openMidi: 64, colorHex: "#9b6bd6", rgb: [0.61, 0.42, 0.84] }, // Violet: High Peak
 ] as const;
 
 export interface GuitarStringFret {
