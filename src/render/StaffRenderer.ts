@@ -298,6 +298,8 @@ export class StaffRenderer {
     const headRy = isFullMode ? Math.max(4.5, lineSpacing * 0.35) : 3.8;
     const stemLen = isFullMode ? Math.max(24, lineSpacing * 2.4) : 16;
     const ledgerHalfW = headRx + 3.5;
+    let prevBeamRight: { x: number; tipY: number; stemUp: boolean; time: number; flags: number; color: string } | null = null;
+    let prevBeamLeft: { x: number; tipY: number; stemUp: boolean; time: number; flags: number; color: string } | null = null;
 
     const flushChordFingers = (chordX: number) => {
       if (this.rhChordFingers.length === 0 && this.lhChordFingers.length === 0) return;
@@ -458,7 +460,7 @@ export class StaffRenderer {
         ctx.fillText("♯", noteX - headRx - 8, noteY + 4);
       }
 
-      // Note stem + 8th/16th flags (skip stem for whole notes)
+      // Note stem + beaming / 8th-16th flags (skip stem for whole notes)
       if (!isWhole) {
         ctx.strokeStyle = headColor;
         ctx.lineWidth = isFullMode ? 1.6 : 1.2;
@@ -470,14 +472,50 @@ export class StaffRenderer {
         ctx.lineTo(stemX, stemTipY);
         ctx.stroke();
 
-        for (let fl = 0; fl < flagCount; fl++) {
-          const fy = stemUp ? stemTipY + fl * 5 : stemTipY - fl * 5;
-          const dirY = stemUp ? 1 : -1;
+        const prevBeam = isLeft ? prevBeamLeft : prevBeamRight;
+        const canBeam =
+          flagCount > 0 &&
+          prevBeam !== null &&
+          prevBeam.stemUp === stemUp &&
+          note.startTime - prevBeam.time > 0.04 &&
+          note.startTime - prevBeam.time <= beatSec * 0.65;
+
+        if (canBeam && prevBeam) {
+          ctx.save();
+          ctx.strokeStyle = headColor;
+          ctx.lineWidth = isFullMode ? 3.2 : 2.4;
           ctx.beginPath();
-          ctx.moveTo(stemX, fy);
-          ctx.quadraticCurveTo(stemX + 7, fy + 4 * dirY, stemX + 5.5, fy + 10 * dirY);
+          ctx.moveTo(prevBeam.x, prevBeam.tipY);
+          ctx.lineTo(stemX, stemTipY);
           ctx.stroke();
+          if (flagCount >= 2 && prevBeam.flags >= 2) {
+            const dy = stemUp ? 4.2 : -4.2;
+            ctx.beginPath();
+            ctx.moveTo(prevBeam.x, prevBeam.tipY + dy);
+            ctx.lineTo(stemX, stemTipY + dy);
+            ctx.stroke();
+          }
+          ctx.restore();
+        } else {
+          for (let fl = 0; fl < flagCount; fl++) {
+            const fy = stemUp ? stemTipY + fl * 5 : stemTipY - fl * 5;
+            const dirY = stemUp ? 1 : -1;
+            ctx.beginPath();
+            ctx.moveTo(stemX, fy);
+            ctx.quadraticCurveTo(stemX + 7, fy + 4 * dirY, stemX + 5.5, fy + 10 * dirY);
+            ctx.stroke();
+          }
         }
+
+        const nextBeam =
+          flagCount > 0
+            ? { x: stemX, tipY: stemTipY, stemUp, time: note.startTime, flags: flagCount, color: headColor }
+            : null;
+        if (isLeft) prevBeamLeft = nextBeam;
+        else prevBeamRight = nextBeam;
+      } else {
+        if (isLeft) prevBeamLeft = null;
+        else prevBeamRight = null;
       }
 
       // Fingering number (1-5) queued per chord slice so RH stacks cleanly above chord & LH below chord without clipping
