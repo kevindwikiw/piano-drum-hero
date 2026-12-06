@@ -294,12 +294,13 @@ export class StaffRenderer {
     const minStartTime = currentTime - maxDur + (staffMarginLeft - 20 - playheadX) / pixelsPerSecond;
     const startIdx = findFirstNoteIndex(notes, minStartTime);
 
-    const headRx = isFullMode ? Math.max(6, lineSpacing * 0.48) : 5.2;
-    const headRy = isFullMode ? Math.max(4.5, lineSpacing * 0.35) : 3.8;
-    const stemLen = isFullMode ? Math.max(24, lineSpacing * 2.4) : 16;
+    const headRx = isFullMode ? Math.max(6, lineSpacing * 0.48) : 4.5;
+    const headRy = isFullMode ? Math.max(4.4, lineSpacing * 0.34) : 2.9;
+    const stemLen = isFullMode ? Math.max(24, lineSpacing * 2.4) : 15;
     const ledgerHalfW = headRx + 3.5;
-    let prevBeamRight: { x: number; tipY: number; stemUp: boolean; time: number; flags: number } | null = null;
-    let prevBeamLeft: { x: number; tipY: number; stemUp: boolean; time: number; flags: number } | null = null;
+    type BeamInfo = { x: number; tipY: number; stemUp: boolean; time: number; flags: number } | null;
+    let prevBeamRight = null as BeamInfo;
+    let prevBeamLeft = null as BeamInfo;
     let lastStemTimeRight = -Infinity;
     let lastStemTimeLeft = -Infinity;
 
@@ -316,7 +317,7 @@ export class StaffRenderer {
           if (this.rhChordFingers[k].y < minNoteY) minNoteY = this.rhChordFingers[k].y;
         }
         const count = this.rhChordFingers.length;
-        const baseOffset = isFullMode ? 13 : 9.5;
+        const baseOffset = isFullMode ? stemLen + 5 : stemLen + 3;
         const idealGap = isFullMode ? 11 : 8.5;
         const topRoom = Math.max(4, minNoteY - baseOffset - 9);
         const gap = count > 1 ? Math.min(idealGap, Math.max(6.8, topRoom / (count - 1))) : idealGap;
@@ -325,7 +326,7 @@ export class StaffRenderer {
         for (let k = 0; k < count; k++) {
           const item = this.rhChordFingers[k];
           ctx.fillStyle = item.isTarget ? theme.staffFingerTargetText : theme.staffFingerText;
-          ctx.fillText(String(item.finger), chordX, bottomStackY - k * gap);
+          ctx.fillText(String(item.finger), chordX - 2, bottomStackY - k * gap);
         }
         this.rhChordFingers.length = 0;
       }
@@ -338,7 +339,7 @@ export class StaffRenderer {
           if (this.lhChordFingers[k].y > maxNoteY) maxNoteY = this.lhChordFingers[k].y;
         }
         const count = this.lhChordFingers.length;
-        const baseOffset = isFullMode ? 17 : 12.5;
+        const baseOffset = isFullMode ? stemLen + 8 : stemLen + 6;
         const idealGap = isFullMode ? 11 : 8.5;
         const botRoom = Math.max(4, height - 4 - (maxNoteY + baseOffset));
         const gap = count > 1 ? Math.min(idealGap, Math.max(6.8, botRoom / (count - 1))) : idealGap;
@@ -440,7 +441,7 @@ export class StaffRenderer {
         ctx.fillStyle = isFullMode ? theme.staffBgFull : theme.staffBgCompact;
         ctx.fill();
         ctx.strokeStyle = headColor;
-        ctx.lineWidth = 2;
+        ctx.lineWidth = isFullMode ? 1.8 : 1.4;
         ctx.stroke();
       } else {
         ctx.fillStyle = headColor;
@@ -493,7 +494,7 @@ export class StaffRenderer {
         ctx.lineTo(stemX, stemTipY);
         ctx.stroke();
 
-        const prevBeam = isLeft ? prevBeamLeft : prevBeamRight;
+        const prevBeam: BeamInfo = isLeft ? (prevBeamLeft as BeamInfo) : (prevBeamRight as BeamInfo);
         const canBeam =
           flagCount > 0 &&
           prevBeam !== null &&
@@ -529,7 +530,7 @@ export class StaffRenderer {
           }
         }
 
-        const nextBeam =
+        const nextBeam: BeamInfo =
           flagCount > 0
             ? { x: stemX, tipY: stemTipY, stemUp, time: note.startTime, flags: flagCount }
             : null;
