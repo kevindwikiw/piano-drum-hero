@@ -471,7 +471,11 @@ function releasePointerKey(pointerId: number) {
 function bindInstrumentPointerEvents(targetCanvas: HTMLCanvasElement) {
   targetCanvas.addEventListener("pointerdown", (e) => {
     e.preventDefault();
-    targetCanvas.setPointerCapture(e.pointerId);
+    try {
+      targetCanvas.setPointerCapture(e.pointerId);
+    } catch {
+      // iOS/iPadOS Safari can throw InvalidStateError/NotFoundError on touch pointerId
+    }
     const midi = hitTestInstrumentInput(e.clientX, e.clientY);
     if (midi !== null) {
       pointerToMidi.set(e.pointerId, midi);
