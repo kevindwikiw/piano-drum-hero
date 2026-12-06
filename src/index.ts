@@ -88,6 +88,8 @@ const selectMode = document.getElementById("select-mode") as HTMLSelectElement;
 const selectHand = document.getElementById("select-hand") as HTMLSelectElement;
 const selectFingering = document.getElementById("select-fingering") as HTMLSelectElement | null;
 const selectGuitarTone = document.getElementById("select-guitar-tone") as HTMLSelectElement | null;
+const btnMicTest = document.getElementById("btn-mic-test") as HTMLButtonElement | null;
+const micTestStatus = document.getElementById("mic-test-status") as HTMLSpanElement | null;
 const selectView = document.getElementById("select-view") as HTMLSelectElement;
 const selectTheme = document.getElementById("select-theme") as HTMLSelectElement;
 const metaThemeColor = document.getElementById("meta-theme-color") as HTMLMetaElement | null;
@@ -183,6 +185,35 @@ function getSongsForInstrument(inst: "piano" | "drum" | "guitar"): import("./son
 }
 
 const micProvider = new MicrophoneInputProvider();
+let micTesting = false;
+if (btnMicTest && micTestStatus) {
+  btnMicTest.addEventListener("click", async () => {
+    if (micTesting) {
+      micProvider.stop();
+      micTesting = false;
+      btnMicTest.textContent = "Test Mic";
+      micTestStatus.textContent = "Tap Test & play a note";
+      return;
+    }
+    micTesting = true;
+    btnMicTest.textContent = "Stop";
+    micTestStatus.textContent = "Listening... play C4 / A4";
+    try {
+      micProvider.setExpectedNotes([]);
+      await micProvider.start((ev) => {
+        if (ev.type === "noteOn" && micTestStatus) {
+          micTestStatus.textContent = `Heard: ${ev.note} ✓`;
+          micTestStatus.style.color = "#4ade80";
+        }
+      });
+    } catch {
+      micTesting = false;
+      btnMicTest.textContent = "Test Mic";
+      micTestStatus.textContent = "Mic denied / unavailable";
+      micTestStatus.style.color = "#f87171";
+    }
+  });
+}
 const midiProvider = new WebMidiInputProvider();
 const mockProvider = new MockInputProvider();
 let activeProvider: import("./input/types").InputProvider = micProvider;
