@@ -488,8 +488,11 @@ export class StaffRenderer {
           if (yj > maxChordY) maxChordY = yj;
         }
         const stemX = stemUp ? noteX + headRx - 1 : noteX - headRx + 1;
-        const stemStartY = stemUp ? maxChordY : minChordY;
-        const stemTipY = stemUp ? minChordY - stemLen : maxChordY + stemLen;
+        const bassTopY = bassBottomY - 4 * lineSpacing;
+        const clampedMinY = isLeft ? Math.max(minChordY, trebleBottomY + 4) : minChordY;
+        const clampedMaxY = !isLeft ? Math.min(maxChordY, bassTopY - 4) : maxChordY;
+        const stemStartY = stemUp ? clampedMaxY : clampedMinY;
+        const stemTipY = stemUp ? clampedMinY - stemLen : clampedMaxY + stemLen;
         ctx.beginPath();
         ctx.moveTo(stemX, stemStartY);
         ctx.lineTo(stemX, stemTipY);
