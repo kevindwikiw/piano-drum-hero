@@ -169,6 +169,7 @@ export class StaffRenderer {
     ctx.save();
 
     const isFullMode = height > 180;
+    const beatSec = 60 / Math.max(40, Math.min(260, bpm || 120));
     const lineSpacing = isFullMode
       ? Math.min(18, Math.max(10, Math.floor(height * 0.042)))
       : height < 134
@@ -417,8 +418,18 @@ export class StaffRenderer {
         ctx.fill();
       }
 
-      // Tilted oval note head (hollow for half/whole notes >= 0.85s in full mode)
-      const isHollow = isFullMode && note.duration >= 0.85;
+      // Standard rhythmic classification relative to song BPM
+      const beats = note.duration / beatSec;
+      const isWhole = beats >= 3.5;
+      const isHalf = !isWhole && beats >= 1.75;
+      const isHollow = isWhole || isHalf;
+      const isDotted =
+        (beats >= 2.75 && beats < 3.5) ||
+        (beats >= 1.35 && beats < 1.75) ||
+        (beats >= 0.65 && beats < 0.75);
+      const flagCount = beats < 0.375 ? 2 : beats < 0.75 ? 1 : 0;
+
+      // Tilted oval note head (hollow for half/whole notes)
       ctx.beginPath();
       ctx.ellipse(noteX, noteY, headRx, headRy, -0.3, 0, 2 * Math.PI);
       if (isHollow) {
@@ -432,6 +443,14 @@ export class StaffRenderer {
         ctx.fill();
       }
 
+      // Augmentation dot (dotted half, dotted quarter, dotted eighth)
+      if (isDotted) {
+        ctx.fillStyle = headColor;
+        ctx.beginPath();
+        ctx.arc(noteX + headRx + 4.5, noteY - 1, isFullMode ? 2.2 : 1.7, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
       // Accidental (# sharp)
       if (pos.isAccidental) {
         ctx.fillStyle = headColor;
@@ -439,16 +458,26 @@ export class StaffRenderer {
         ctx.fillText("♯", noteX - headRx - 8, noteY + 4);
       }
 
-      // Note stem (skip for whole notes >= 1.7s in full mode)
-      if (!(isFullMode && note.duration >= 1.7)) {
+      // Note stem + 8th/16th flags (skip stem for whole notes)
+      if (!isWhole) {
         ctx.strokeStyle = headColor;
         ctx.lineWidth = isFullMode ? 1.6 : 1.2;
         const stemUp = pos.lineOffset < 4;
         const stemX = stemUp ? noteX + headRx - 1 : noteX - headRx + 1;
+        const stemTipY = stemUp ? noteY - stemLen : noteY + stemLen;
         ctx.beginPath();
         ctx.moveTo(stemX, noteY);
-        ctx.lineTo(stemX, stemUp ? noteY - stemLen : noteY + stemLen);
+        ctx.lineTo(stemX, stemTipY);
         ctx.stroke();
+
+        for (let fl = 0; fl < flagCount; fl++) {
+          const fy = stemUp ? stemTipY + fl * 5 : stemTipY - fl * 5;
+          const dirY = stemUp ? 1 : -1;
+          ctx.beginPath();
+          ctx.moveTo(stemX, fy);
+          ctx.quadraticCurveTo(stemX + 7, fy + 4 * dirY, stemX + 5.5, fy + 10 * dirY);
+          ctx.stroke();
+        }
       }
 
       // Fingering number (1-5) queued per chord slice so RH stacks cleanly above chord & LH below chord without clipping
