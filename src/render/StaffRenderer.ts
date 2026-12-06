@@ -472,10 +472,24 @@ export class StaffRenderer {
         ctx.strokeStyle = headColor;
         ctx.lineWidth = isFullMode ? 1.6 : 1.2;
         const stemUp = !isLeft; // Standard grand staff: RH stems up, LH stems down
+        let minChordY = noteY;
+        let maxChordY = noteY;
+        for (let j = i + 1; j < notes.length && Math.abs(notes[j].startTime - note.startTime) <= 0.035; j++) {
+          const nj = notes[j];
+          if ((nj.hand === "left" || (!nj.hand && nj.midiNumber < 60)) !== isLeft) continue;
+          const pj = midiToStaffPosition(nj.midiNumber, isLeft ? "bass" : "treble");
+          const yj =
+            pj.clef === "treble"
+              ? trebleBottomY - (pj.lineOffset - 2) * (lineSpacing / 2)
+              : bassBottomY - (pj.lineOffset - -10) * (lineSpacing / 2);
+          if (yj < minChordY) minChordY = yj;
+          if (yj > maxChordY) maxChordY = yj;
+        }
         const stemX = stemUp ? noteX + headRx - 1 : noteX - headRx + 1;
-        const stemTipY = stemUp ? noteY - stemLen : noteY + stemLen;
+        const stemStartY = stemUp ? maxChordY : minChordY;
+        const stemTipY = stemUp ? minChordY - stemLen : maxChordY + stemLen;
         ctx.beginPath();
-        ctx.moveTo(stemX, noteY);
+        ctx.moveTo(stemX, stemStartY);
         ctx.lineTo(stemX, stemTipY);
         ctx.stroke();
 
