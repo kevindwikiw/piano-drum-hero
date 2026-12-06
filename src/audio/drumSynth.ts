@@ -30,6 +30,10 @@ export class DrumSynth {
     return this.ctx;
   }
 
+  public unlock(): void {
+    this.ensureContext();
+  }
+
   public trigger(midiNumber: number, velocity: number = 100): void {
     const ctx = this.ensureContext();
     if (!ctx) return;

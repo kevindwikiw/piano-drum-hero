@@ -46,9 +46,13 @@ export class PianoSynth {
       this.masterGain = master;
     }
     if (this.ctx.state === "suspended") {
-      void this.ctx.resume();
+      void this.ctx.resume().catch(() => {});
     }
-    return { ctx: this.ctx, out: this.masterGain! };
+    return this.masterGain ? { ctx: this.ctx, out: this.masterGain } : null;
+  }
+
+  public unlock(): void {
+    this.ensureContext();
   }
 
   private spawnVoice(midiNumber: number, velocity: number): ActiveVoice | null {

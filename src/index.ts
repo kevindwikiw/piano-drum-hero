@@ -1620,6 +1620,7 @@ fileInput.addEventListener("change", async () => {
 });
 
 btnTogglePlay.addEventListener("click", async () => {
+  unlockAllSynths();
   const wasDemoPlaying = isDemoPlaying;
   stopDemo();
   if (isCountingDown) {
@@ -1650,8 +1651,15 @@ btnTogglePlay.addEventListener("click", async () => {
   }
 });
 
+function unlockAllSynths() {
+  pianoSynth.unlock();
+  drumSynth.unlock();
+  guitarSynth.unlock();
+}
+
 if (btnDemo) {
   btnDemo.addEventListener("click", () => {
+    unlockAllSynths();
     if (isDemoPlaying) {
       stopDemo();
       showToast("Demo paused.");

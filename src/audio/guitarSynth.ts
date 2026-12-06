@@ -29,6 +29,10 @@ export class AcousticGuitarSynth {
     return this.tone;
   }
 
+  public unlock(): void {
+    this.ensureContext();
+  }
+
   private ensureContext(): { ctx: AudioContext; out: GainNode } | null {
     if (typeof window === "undefined") return null;
     if (!this.ctx) {
