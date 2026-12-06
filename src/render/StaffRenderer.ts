@@ -298,8 +298,10 @@ export class StaffRenderer {
     const headRy = isFullMode ? Math.max(4.5, lineSpacing * 0.35) : 3.8;
     const stemLen = isFullMode ? Math.max(24, lineSpacing * 2.4) : 16;
     const ledgerHalfW = headRx + 3.5;
-    let prevBeamRight: { x: number; tipY: number; stemUp: boolean; time: number; flags: number; color: string } | null = null;
-    let prevBeamLeft: { x: number; tipY: number; stemUp: boolean; time: number; flags: number; color: string } | null = null;
+    let prevBeamRight: { x: number; tipY: number; stemUp: boolean; time: number; flags: number } | null = null;
+    let prevBeamLeft: { x: number; tipY: number; stemUp: boolean; time: number; flags: number } | null = null;
+    let lastStemTimeRight = -Infinity;
+    let lastStemTimeLeft = -Infinity;
 
     const flushChordFingers = (chordX: number) => {
       if (this.rhChordFingers.length === 0 && this.lhChordFingers.length === 0) return;
@@ -460,11 +462,16 @@ export class StaffRenderer {
         ctx.fillText("♯", noteX - headRx - 8, noteY + 4);
       }
 
-      // Note stem + beaming / 8th-16th flags (skip stem for whole notes)
-      if (!isWhole) {
+      // Note stem + beaming / 8th-16th flags: draw ONCE per chord slice per hand
+      const lastStemTime = isLeft ? lastStemTimeLeft : lastStemTimeRight;
+      const isNewChordSlice = Math.abs(note.startTime - lastStemTime) > 0.035;
+      if (!isWhole && isNewChordSlice) {
+        if (isLeft) lastStemTimeLeft = note.startTime;
+        else lastStemTimeRight = note.startTime;
+
         ctx.strokeStyle = headColor;
         ctx.lineWidth = isFullMode ? 1.6 : 1.2;
-        const stemUp = pos.lineOffset < 4;
+        const stemUp = !isLeft; // Standard grand staff: RH stems up, LH stems down
         const stemX = stemUp ? noteX + headRx - 1 : noteX - headRx + 1;
         const stemTipY = stemUp ? noteY - stemLen : noteY + stemLen;
         ctx.beginPath();
@@ -478,7 +485,8 @@ export class StaffRenderer {
           prevBeam !== null &&
           prevBeam.stemUp === stemUp &&
           note.startTime - prevBeam.time > 0.04 &&
-          note.startTime - prevBeam.time <= beatSec * 0.65;
+          note.startTime - prevBeam.time <= beatSec * 0.65 &&
+          Math.abs(stemTipY - prevBeam.tipY) <= 14;
 
         if (canBeam && prevBeam) {
           ctx.save();
@@ -509,11 +517,11 @@ export class StaffRenderer {
 
         const nextBeam =
           flagCount > 0
-            ? { x: stemX, tipY: stemTipY, stemUp, time: note.startTime, flags: flagCount, color: headColor }
+            ? { x: stemX, tipY: stemTipY, stemUp, time: note.startTime, flags: flagCount }
             : null;
         if (isLeft) prevBeamLeft = nextBeam;
         else prevBeamRight = nextBeam;
-      } else {
+      } else if (isWhole) {
         if (isLeft) prevBeamLeft = null;
         else prevBeamRight = null;
       }
