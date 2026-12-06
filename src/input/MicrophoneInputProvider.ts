@@ -32,6 +32,9 @@ export class MicrophoneInputProvider implements InputProvider {
     this.callback = onNote;
     const AudioContextClass = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     this.audioCtx = new AudioContextClass();
+    if (this.audioCtx.state === "suspended") {
+      void this.audioCtx.resume().catch(() => {});
+    }
 
     this.stream = await navigator.mediaDevices.getUserMedia({
       audio: {
@@ -40,6 +43,9 @@ export class MicrophoneInputProvider implements InputProvider {
         autoGainControl: false,
       },
     });
+    if (this.audioCtx.state === "suspended") {
+      await this.audioCtx.resume().catch(() => {});
+    }
 
     const source = this.audioCtx.createMediaStreamSource(this.stream);
 
@@ -95,6 +101,9 @@ export class MicrophoneInputProvider implements InputProvider {
     // Run audio onset check at ~35 Hz (every 28ms)
     this.timerId = setInterval(() => {
       if (!this.analyser || !this.audioCtx || !this.buffer || !this.scratch) return;
+      if (this.audioCtx.state === "suspended") {
+        void this.audioCtx.resume().catch(() => {});
+      }
       this.analyser.getFloatTimeDomainData(this.buffer);
 
       const isOnset = this.detector.isOnset(this.buffer);
