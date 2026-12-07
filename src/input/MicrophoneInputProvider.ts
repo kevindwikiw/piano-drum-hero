@@ -1,5 +1,5 @@
 import type { InputProvider, NoteEvent } from "./types";
-import { createPitchScratch, detectPitchFromBuffer, type PitchScratch } from "../audio/pitch";
+import { createPitchScratch, detectMultiPitchFromBuffer, type PitchScratch } from "../audio/pitch";
 import type { PitchWorkerResponse } from "../audio/pitchWorker";
 import { AudioDetector } from "../audio/detector";
 import { midiToNoteName } from "../core/notes";
@@ -93,9 +93,10 @@ export class MicrophoneInputProvider implements InputProvider {
         this.worker = new Worker(new URL("../audio/pitchWorker.ts", import.meta.url), { type: "module" });
         this.worker.onmessage = (e: MessageEvent<PitchWorkerResponse>) => {
           this.workerBusy = false;
-          const { midiNumber, timestamp } = e.data;
-          if (midiNumber !== null) {
-            this.emitDetectedNote(midiNumber, timestamp);
+          const { midiNumber, midiNumbers, timestamp } = e.data;
+          const list = midiNumbers && midiNumbers.length > 0 ? midiNumbers : midiNumber !== null ? [midiNumber] : [];
+          for (const m of list) {
+            this.emitDetectedNote(m, timestamp);
           }
         };
         this.worker.onerror = () => {
@@ -136,15 +137,15 @@ export class MicrophoneInputProvider implements InputProvider {
       }
 
       // Synchronous fallback if Worker is unavailable
-      const detectedMidi = detectPitchFromBuffer(this.buffer, sampleRate, this.scratch, this.expectedMidis);
-      if (detectedMidi !== null) {
-        this.emitDetectedNote(detectedMidi, now);
+      const detectedMidis = detectMultiPitchFromBuffer(this.buffer, sampleRate, this.scratch, this.expectedMidis);
+      for (const m of detectedMidis) {
+        this.emitDetectedNote(m, now);
       }
-    }, 28);
+    }, 20);
   }
 
   private emitDetectedNote(struckMidi: number, now: number): void {
-    if (struckMidi !== this.lastReportedMidi || now - this.lastReportedTime > 150) {
+    if (struckMidi !== this.lastReportedMidi || now - this.lastReportedTime > 90) {
       this.lastReportedMidi = struckMidi;
       this.lastReportedTime = now;
 

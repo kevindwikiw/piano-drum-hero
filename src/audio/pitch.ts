@@ -217,3 +217,37 @@ export function detectPitchFromBuffer(
 
   return null;
 }
+
+/**
+ * Polyphonic helper for simultaneous notes/chords via Microphone:
+ * returns primary detected pitch plus any additional expectedMidis whose
+ * fundamental/2nd-harmonic energy is clearly present via Goertzel.
+ */
+export function detectMultiPitchFromBuffer(
+  buffer: Float32Array,
+  sampleRate: number,
+  scratch: PitchScratch,
+  expectedMidis: number[]
+): number[] {
+  const primary = detectPitchFromBuffer(buffer, sampleRate, scratch, expectedMidis);
+  const found: number[] = primary !== null ? [primary] : [];
+  if (expectedMidis.length <= 1) return found;
+
+  let sumSq = 0;
+  for (let i = 0; i < buffer.length; i++) sumSq += buffer[i] * buffer[i];
+  const avgSq = sumSq / buffer.length;
+  if (avgSq < 0.0001) return found;
+
+  for (let i = 0; i < expectedMidis.length; i++) {
+    const midi = expectedMidis[i];
+    if (found.includes(midi)) continue;
+    const f0 = midiToFrequency(midi);
+    const p1 = goertzelPower(buffer, sampleRate, f0);
+    const p2 = goertzelPower(buffer, sampleRate, f0 * 2);
+    const ratio = (p1 + p2) / (buffer.length * buffer.length) / avgSq;
+    if (ratio > 0.14) {
+      found.push(midi);
+    }
+  }
+  return found;
+}

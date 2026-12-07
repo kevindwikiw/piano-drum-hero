@@ -1,4 +1,4 @@
-import { createPitchScratch, detectPitchFromBuffer, type PitchScratch } from "./pitch";
+import { createPitchScratch, detectMultiPitchFromBuffer, type PitchScratch } from "./pitch";
 
 export interface PitchWorkerRequest {
   buffer: Float32Array;
@@ -9,6 +9,7 @@ export interface PitchWorkerRequest {
 
 export interface PitchWorkerResponse {
   midiNumber: number | null;
+  midiNumbers?: number[];
   timestamp: number;
 }
 
@@ -21,7 +22,11 @@ self.onmessage = (e: MessageEvent<PitchWorkerRequest>) => {
     scratch = createPitchScratch(buffer.length);
   }
 
-  const detectedMidi = detectPitchFromBuffer(buffer, sampleRate, scratch, expectedMidis);
-  const response: PitchWorkerResponse = { midiNumber: detectedMidi, timestamp };
+  const detectedMidis = detectMultiPitchFromBuffer(buffer, sampleRate, scratch, expectedMidis);
+  const response: PitchWorkerResponse = {
+    midiNumber: detectedMidis[0] ?? null,
+    midiNumbers: detectedMidis,
+    timestamp,
+  };
   self.postMessage(response);
 };
