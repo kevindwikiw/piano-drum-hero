@@ -361,7 +361,7 @@ export class StaffRenderer {
 
     const headRx = isFullMode ? Math.max(6, lineSpacing * 0.48) : 4.5;
     const headRy = isFullMode ? Math.max(4.4, lineSpacing * 0.34) : 2.9;
-    const stemLen = isFullMode ? Math.max(24, lineSpacing * 3.5) : 15;
+    const stemLen = isFullMode ? Math.min(36, Math.max(22, lineSpacing * 2.6)) : 14;
     const ledgerHalfW = headRx + 3.5;
     type BeamInfo = { x: number; tipY: number; stemUp: boolean; time: number; flags: number } | null;
     let prevBeamRight = null as BeamInfo;
@@ -598,8 +598,8 @@ export class StaffRenderer {
         const stemStartY = stemUp ? clampedMaxY : clampedMinY;
         const midLineY = isLeft ? bassBottomY - 2 * lineSpacing : trebleBottomY - 2 * lineSpacing;
         let stemTipY = stemUp ? clampedMinY - stemLen : clampedMaxY + stemLen;
-        if (stemUp && stemTipY > midLineY) stemTipY = midLineY;
-        if (!stemUp && stemTipY < midLineY) stemTipY = midLineY;
+        if (stemUp && minStep <= -2 && stemTipY > midLineY) stemTipY = midLineY;
+        if (!stemUp && maxStep >= 10 && stemTipY < midLineY) stemTipY = midLineY;
         if (isLeft && stemUp) {
           stemTipY = Math.max(stemTipY, trebleBottomY + lineSpacing * 1.5);
         }
@@ -640,13 +640,16 @@ export class StaffRenderer {
           }
           ctx.restore();
         } else {
+          ctx.fillStyle = headColor;
           for (let fl = 0; fl < flagCount; fl++) {
-            const fy = stemUp ? stemTipY + fl * 5 : stemTipY - fl * 5;
+            const fy = stemUp ? stemTipY + fl * 5.5 : stemTipY - fl * 5.5;
             const dirY = stemUp ? 1 : -1;
             ctx.beginPath();
             ctx.moveTo(stemX, fy);
-            ctx.bezierCurveTo(stemX + 3, fy + 4 * dirY, stemX + 8, fy + 6 * dirY, stemX + 5.5, fy + 11 * dirY);
-            ctx.stroke();
+            ctx.bezierCurveTo(stemX + 3, fy + 3 * dirY, stemX + 9, fy + 6 * dirY, stemX + 5.5, fy + 12 * dirY);
+            ctx.bezierCurveTo(stemX + 6.5, fy + 7.5 * dirY, stemX + 2.5, fy + 5.5 * dirY, stemX, fy + 3 * dirY);
+            ctx.closePath();
+            ctx.fill();
           }
         }
 
