@@ -16,6 +16,8 @@ export class MicrophoneInputProvider implements InputProvider {
   private lastMidiTime = new Map<number, number>();
   private scratch: PitchScratch | null = null;
   private buffer: Float32Array<ArrayBuffer> | null = null;
+  private freqBuf: Uint8Array<ArrayBuffer> | null = null;
+  private prevFreqBuf: Uint8Array<ArrayBuffer> | null = null;
   private worker: Worker | null = null;
   private workerBusy = false;
 
@@ -84,6 +86,8 @@ export class MicrophoneInputProvider implements InputProvider {
     silentGain.connect(this.audioCtx.destination);
 
     this.buffer = new Float32Array(this.analyser.fftSize);
+    this.freqBuf = new Uint8Array(this.analyser.frequencyBinCount);
+    this.prevFreqBuf = new Uint8Array(this.analyser.frequencyBinCount);
     this.scratch = createPitchScratch(this.analyser.fftSize);
 
     // Offload O(N^2) pitch detection to a Web Worker so main render thread has ZERO audio jitter
@@ -116,15 +120,30 @@ export class MicrophoneInputProvider implements InputProvider {
       }
       this.analyser.getFloatTimeDomainData(this.buffer);
 
-      const isOnset = this.detector.isOnset(this.buffer);
+      const isTimeOnset = this.detector.isOnset(this.buffer);
+
+      // Spectral Flux Onset Detection (Dixon 2006): catches new notes even during loud sustain
+      let isSpectralOnset = false;
+      if (this.freqBuf && this.prevFreqBuf) {
+        this.analyser.getByteFrequencyData(this.freqBuf);
+        let flux = 0;
+        const maxBin = Math.min(256, this.freqBuf.length);
+        for (let i = 2; i < maxBin; i++) {
+          const diff = this.freqBuf[i] - this.prevFreqBuf[i];
+          if (diff > 0) flux += diff;
+          this.prevFreqBuf[i] = this.freqBuf[i];
+        }
+        isSpectralOnset = flux > 140;
+      }
+
       // Chord soft-onset: when waiting for 2+ simultaneous notes, allow Goertzel check while energy is active
       let hasChordEnergy = false;
-      if (!isOnset && this.expectedMidis.length > 1) {
+      if (!isTimeOnset && !isSpectralOnset && this.expectedMidis.length > 1) {
         let sumSq = 0;
         for (let i = 0; i < this.buffer.length; i++) sumSq += this.buffer[i] * this.buffer[i];
         hasChordEnergy = Math.sqrt(sumSq / this.buffer.length) >= 0.012;
       }
-      if (!isOnset && !hasChordEnergy) return;
+      if (!isTimeOnset && !isSpectralOnset && !hasChordEnergy) return;
 
       const now = Date.now();
       const sampleRate = this.audioCtx.sampleRate;
