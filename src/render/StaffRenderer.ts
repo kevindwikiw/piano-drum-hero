@@ -317,8 +317,8 @@ export class StaffRenderer {
           if (this.rhChordFingers[k].y < minNoteY) minNoteY = this.rhChordFingers[k].y;
         }
         const count = this.rhChordFingers.length;
-        const baseOffset = count > 1 ? (isFullMode ? 13 : 10) : (isFullMode ? stemLen + 5 : stemLen + 3);
-        const idealGap = isFullMode ? 10.5 : 8;
+        const baseOffset = count > 1 ? (isFullMode ? 13 : 9) : (isFullMode ? stemLen + 5 : stemLen + 3);
+        const idealGap = isFullMode ? 10 : 7.2;
         const topRoom = Math.max(4, minNoteY - baseOffset - 9);
         const gap = count > 1 ? Math.min(idealGap, Math.max(6.8, topRoom / (count - 1))) : idealGap;
         const bottomStackY = Math.max(9 + (count - 1) * gap, minNoteY - baseOffset);
@@ -340,8 +340,8 @@ export class StaffRenderer {
           if (this.lhChordFingers[k].y > maxNoteY) maxNoteY = this.lhChordFingers[k].y;
         }
         const count = this.lhChordFingers.length;
-        const baseOffset = count > 1 ? (isFullMode ? 17 : 13) : (isFullMode ? stemLen + 8 : stemLen + 6);
-        const idealGap = isFullMode ? 10.5 : 8;
+        const baseOffset = count > 1 ? (isFullMode ? 17 : 11) : (isFullMode ? stemLen + 8 : stemLen + 6);
+        const idealGap = isFullMode ? 10 : 7.2;
         const botRoom = Math.max(4, height - 4 - (maxNoteY + baseOffset));
         const gap = count > 1 ? Math.min(idealGap, Math.max(6.8, botRoom / (count - 1))) : idealGap;
         const topStackY = Math.min(height - 4 - (count - 1) * gap, maxNoteY + baseOffset);
