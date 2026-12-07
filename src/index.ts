@@ -82,6 +82,7 @@ const btnAdminLogout = document.getElementById("btn-admin-logout") as HTMLButton
 const adminList = document.getElementById("admin-list") as HTMLDivElement | null;
 const rowHand = document.getElementById("row-hand") as HTMLElement | null;
 const rowFingering = document.getElementById("row-fingering") as HTMLElement | null;
+const rowGuitarTone = document.getElementById("row-guitar-tone") as HTMLElement | null;
 const rowView = document.getElementById("row-view") as HTMLElement | null;
 const hudTitle = document.querySelector(".hud-title") as HTMLElement | null;
 const selectMode = document.getElementById("select-mode") as HTMLSelectElement;
@@ -906,6 +907,9 @@ function switchInstrument(inst: "piano" | "drum" | "guitar") {
   }
   if (rowFingering) {
     rowFingering.style.display = inst === "piano" ? "flex" : "none";
+  }
+  if (rowGuitarTone) {
+    rowGuitarTone.style.display = inst === "guitar" ? "flex" : "none";
   }
   if (rowView) {
     rowView.style.display = "flex";
