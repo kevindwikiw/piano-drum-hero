@@ -482,11 +482,11 @@ export class StaffRenderer {
           const nj = notes[j];
           if ((nj.hand === "left" || (!nj.hand && nj.midiNumber < 60)) !== isLeft) continue;
           if (isLeft && nj.midiNumber >= 60) continue; // Keep LH stem inside Bass Clef even if MIDI hand-tag includes >= C4
-          const pj = midiToStaffPosition(nj.midiNumber, isLeft ? "bass" : "treble");
+          const pj = getCachedStaffPos(nj.midiNumber, isLeft ? "bass" : "treble");
           const yj =
             pj.clef === "treble"
-              ? trebleBottomY - (pj.lineOffset - 2) * (lineSpacing / 2)
-              : bassBottomY - (pj.lineOffset - -10) * (lineSpacing / 2);
+              ? trebleBottomY - pj.lineOffset * (lineSpacing / 2)
+              : bassBottomY - pj.lineOffset * (lineSpacing / 2);
           if (yj < minChordY) minChordY = yj;
           if (yj > maxChordY) maxChordY = yj;
         }
