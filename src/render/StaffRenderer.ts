@@ -386,15 +386,15 @@ export class StaffRenderer {
           ? theme.lhWhiteHex
           : theme.rhWhiteHex;
 
-      // Duration sustain ribbon in Full Sheet Music mode
-      if (isFullMode && note.duration >= 0.35) {
+      // Duration sustain ribbon only for long held notes (>= 1.5s) in Full Sheet Music mode
+      if (isFullMode && note.duration >= 1.5) {
         const ribbonW = Math.max(0, tailEndX - noteX - headRx);
-        if (ribbonW > 2) {
+        if (ribbonW > 4) {
           const handRgb = isLeft ? theme.lhGuideRgb : theme.rhGuideRgb;
           ctx.fillStyle = isPlayingNow
             ? theme.staffTargetHalo
-            : `rgba(${handRgb}, 0.18)`;
-          ctx.fillRect(noteX + headRx * 0.5, noteY - 2, ribbonW, 4);
+            : `rgba(${handRgb}, 0.14)`;
+          ctx.fillRect(noteX + headRx * 0.5, noteY - 1.5, ribbonW, 3);
         }
       }
 
@@ -491,8 +491,8 @@ export class StaffRenderer {
         }
         const stemX = Math.round(stemUp ? noteX + headRx - 1 : noteX - headRx + 1) + 0.5;
         const bassTopY = bassBottomY - 4 * lineSpacing;
-        const clampedMinY = isLeft ? Math.max(minChordY, trebleBottomY + 4) : minChordY;
-        const clampedMaxY = !isLeft ? Math.min(maxChordY, bassTopY - 4) : maxChordY;
+        const clampedMinY = isLeft ? Math.max(minChordY, bassTopY - lineSpacing * 1.5) : minChordY;
+        const clampedMaxY = !isLeft ? Math.min(maxChordY, trebleBottomY + lineSpacing * 1.5) : maxChordY;
         const stemStartY = stemUp ? clampedMaxY : clampedMinY;
         const stemTipY = stemUp ? clampedMinY - stemLen : clampedMaxY + stemLen;
         ctx.beginPath();
@@ -553,9 +553,9 @@ export class StaffRenderer {
         else prevBeamRight = null;
       }
 
-      // Fingering number (1-5): in compact mode, show only for the active/playhead slice so upcoming bars stay clean
-      const showCompactFinger = isFullMode || isTarget || Math.abs(note.startTime - currentTime) <= 0.35;
-      if (note.finger && showCompactFinger) {
+      // Fingering number (1-5): show only for the active/playhead slice so upcoming bars stay clean in both modes
+      const showFinger = isTarget || Math.abs(note.startTime - currentTime) <= 0.35;
+      if (note.finger && showFinger) {
         if (Math.abs(note.startTime - chordGroupTime) > 0.035) {
           flushChordFingers(chordGroupX);
           chordGroupTime = note.startTime;
