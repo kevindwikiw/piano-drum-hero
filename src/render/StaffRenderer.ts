@@ -126,13 +126,14 @@ export class StaffRenderer {
     ctx.stroke();
 
     const trebleTopY = trebleBottomY - 4 * lineSpacing;
+    const systemBarlineX = isFullMode ? 26 : 16;
 
-    // Grand Staff left vertical barline & brace
+    // 1-2. Brace & System Barline (5 staff lines start from systemBarlineX)
     ctx.strokeStyle = theme.staffBraceStroke;
     ctx.lineWidth = isFullMode ? 2.5 : 1.5;
     ctx.beginPath();
-    ctx.moveTo(staffMarginLeft, trebleTopY);
-    ctx.lineTo(staffMarginLeft, bassBottomY);
+    ctx.moveTo(systemBarlineX, trebleTopY);
+    ctx.lineTo(systemBarlineX, bassBottomY);
     ctx.stroke();
 
     if (isFullMode) {
@@ -140,43 +141,55 @@ export class StaffRenderer {
       ctx.lineWidth = 2;
       const midY = (trebleTopY + bassBottomY) * 0.5;
       ctx.beginPath();
-      ctx.moveTo(staffMarginLeft - 8, trebleTopY);
-      ctx.quadraticCurveTo(staffMarginLeft - 20, (trebleTopY + midY) * 0.5, staffMarginLeft - 14, midY);
-      ctx.quadraticCurveTo(staffMarginLeft - 20, (midY + bassBottomY) * 0.5, staffMarginLeft - 8, bassBottomY);
+      ctx.moveTo(systemBarlineX - 6, trebleTopY);
+      ctx.quadraticCurveTo(systemBarlineX - 18, (trebleTopY + midY) * 0.5, systemBarlineX - 12, midY);
+      ctx.quadraticCurveTo(systemBarlineX - 18, (midY + bassBottomY) * 0.5, systemBarlineX - 6, bassBottomY);
       ctx.stroke();
     }
 
-    // Clef symbols & hand badges
-    const clefFontSize = isFullMode ? Math.round(lineSpacing * 2.6) : 13;
-    const labelFontSize = isFullMode ? 11 : 10;
+    // 5 horizontal lines spanning behind Clef, Key Signature, Time Signature, and Notes
+    ctx.strokeStyle = isFullMode ? theme.staffLineFull : theme.staffLineCompact;
+    ctx.lineWidth = 1;
+    for (let i = 0; i < 5; i++) {
+      const ty = trebleBottomY - i * lineSpacing;
+      ctx.beginPath();
+      ctx.moveTo(systemBarlineX, ty);
+      ctx.lineTo(width, ty);
+      ctx.stroke();
 
+      const by = bassBottomY - i * lineSpacing;
+      ctx.beginPath();
+      ctx.moveTo(systemBarlineX, by);
+      ctx.lineTo(width, by);
+      ctx.stroke();
+    }
+
+    // 3. Clef symbols (Treble G4 on step 2, Bass F3 on step 6)
+    const clefFontSize = isFullMode ? Math.round(lineSpacing * 2.6) : 13;
+    const clefX = systemBarlineX + (isFullMode ? 8 : 5);
     ctx.fillStyle = theme.rhWhiteHex;
     ctx.font = `bold ${clefFontSize}px serif`;
-    ctx.fillText("𝄞", isFullMode ? 24 : 20, trebleBottomY - lineSpacing * 0.8);
-    ctx.font = `700 ${labelFontSize}px -apple-system, sans-serif`;
-    ctx.fillText("RH", isFullMode ? 54 : 38, trebleBottomY - lineSpacing * 1.4);
+    ctx.fillText("𝄞", clefX, trebleBottomY - lineSpacing * 0.8);
 
     ctx.fillStyle = theme.lhWhiteHex;
     ctx.font = `bold ${clefFontSize}px serif`;
-    ctx.fillText("𝄢", isFullMode ? 24 : 20, bassBottomY - lineSpacing * 0.8);
-    ctx.font = `700 ${labelFontSize}px -apple-system, sans-serif`;
-    ctx.fillText("LH", isFullMode ? 54 : 38, bassBottomY - lineSpacing * 1.4);
+    ctx.fillText("𝄢", clefX, bassBottomY - lineSpacing * 0.8);
 
-    // Key Signature (♯ or ♭) placed right after Clefs
-    if (keyFifths !== 0) {
+    // 4. Key Signature (♯ or ♭) inside the staff lines after Clefs
+    const sigCount = Math.min(7, Math.abs(keyFifths));
+    const sigStepX = isFullMode ? lineSpacing * 0.85 : 5.5;
+    const keyStartX = clefX + (isFullMode ? 24 : 16);
+    if (sigCount > 0) {
       const sharpTreble = [8, 5, 9, 6, 3, 7, 4];
       const sharpBass = [6, 3, 7, 4, 1, 5, 2];
       const flatTreble = [4, 7, 3, 6, 2, 5, 1];
       const flatBass = [2, 5, 1, 4, 0, 3, -1];
-      const count = Math.min(7, Math.abs(keyFifths));
       const glyph = keyFifths > 0 ? "♯" : "♭";
       const tOffsets = keyFifths > 0 ? sharpTreble : flatTreble;
       const bOffsets = keyFifths > 0 ? sharpBass : flatBass;
-      const startX = isFullMode ? 74 : 55;
-      const stepX = isFullMode ? 7.5 : 5.5;
       ctx.font = `bold ${isFullMode ? Math.round(lineSpacing * 1.15) : 9.5}px sans-serif`;
-      for (let k = 0; k < count; k++) {
-        const kx = startX + k * stepX;
+      for (let k = 0; k < sigCount; k++) {
+        const kx = keyStartX + k * sigStepX;
         ctx.fillStyle = theme.rhWhiteHex;
         ctx.fillText(glyph, kx, trebleBottomY - tOffsets[k] * (lineSpacing / 2) + 3.5);
         ctx.fillStyle = theme.lhWhiteHex;
@@ -184,21 +197,18 @@ export class StaffRenderer {
       }
     }
 
-    // 5 horizontal lines for Treble & Bass clefs
-    ctx.strokeStyle = isFullMode ? theme.staffLineFull : theme.staffLineCompact;
-    ctx.lineWidth = 1;
-    for (let i = 0; i < 5; i++) {
-      const ty = trebleBottomY - i * lineSpacing;
-      ctx.beginPath();
-      ctx.moveTo(staffMarginLeft, ty);
-      ctx.lineTo(width, ty);
-      ctx.stroke();
-
-      const by = bassBottomY - i * lineSpacing;
-      ctx.beginPath();
-      ctx.moveTo(staffMarginLeft, by);
-      ctx.lineTo(width, by);
-      ctx.stroke();
+    // 5. Time Signature (4/4) in Full Mode
+    if (isFullMode && typeof document !== "undefined") {
+      const tsX = keyStartX + sigCount * sigStepX + 8;
+      ctx.fillStyle = theme.rhWhiteHex;
+      ctx.textAlign = "center";
+      ctx.font = `700 ${Math.round(lineSpacing * 1.8)}px Georgia, serif`;
+      ctx.fillText("4", tsX, trebleBottomY - lineSpacing * 2.5);
+      ctx.fillText("4", tsX, trebleBottomY - lineSpacing * 0.5);
+      ctx.fillStyle = theme.lhWhiteHex;
+      ctx.fillText("4", tsX, bassBottomY - lineSpacing * 2.5);
+      ctx.fillText("4", tsX, bassBottomY - lineSpacing * 0.5);
+      ctx.textAlign = "left";
     }
   }
 
@@ -218,13 +228,14 @@ export class StaffRenderer {
     const beatSec = 60 / Math.max(40, Math.min(260, bpm || 120));
     const engraving = getCachedEngraving(notes, bpm);
     const keyFifths = engraving.key.fifths;
-    const sigPad = keyFifths !== 0 ? Math.min(7, Math.abs(keyFifths)) * (isFullMode ? 7.5 : 5.5) + 6 : 0;
     const lineSpacing = isFullMode
       ? Math.min(18, Math.max(10, Math.floor(height * 0.042)))
       : height < 134
         ? 6
         : 6.5;
-    const staffMarginLeft = (isFullMode ? 96 : 70) + sigPad;
+    const sigStepX = isFullMode ? lineSpacing * 0.85 : 5.5;
+    const sigPad = keyFifths !== 0 ? Math.min(7, Math.abs(keyFifths)) * sigStepX : 0;
+    const staffMarginLeft = (isFullMode ? 88 : 52) + sigPad;
 
     let trebleBottomY: number;
     let bassBottomY: number;
@@ -346,7 +357,7 @@ export class StaffRenderer {
 
     const headRx = isFullMode ? Math.max(6, lineSpacing * 0.48) : 4.5;
     const headRy = isFullMode ? Math.max(4.4, lineSpacing * 0.34) : 2.9;
-    const stemLen = isFullMode ? Math.max(24, lineSpacing * 2.4) : 15;
+    const stemLen = isFullMode ? Math.max(24, lineSpacing * 3.5) : 15;
     const ledgerHalfW = headRx + 3.5;
     type BeamInfo = { x: number; tipY: number; stemUp: boolean; time: number; flags: number } | null;
     let prevBeamRight = null as BeamInfo;
@@ -549,27 +560,39 @@ export class StaffRenderer {
 
         ctx.strokeStyle = headColor;
         ctx.lineWidth = isFullMode ? 1.6 : 1.2;
-        const stemUp = !isLeft; // Standard grand staff: RH stems up, LH stems down
         let minChordY = noteY;
         let maxChordY = noteY;
+        let minStep = effLineOffset;
+        let maxStep = effLineOffset;
         for (let j = i + 1; j < notes.length && Math.abs(notes[j].startTime - note.startTime) <= 0.035; j++) {
           const nj = notes[j];
           if ((nj.hand === "left" || (!nj.hand && nj.midiNumber < 60)) !== isLeft) continue;
           if (isLeft && nj.midiNumber >= 60) continue; // Keep LH stem inside Bass Clef even if MIDI hand-tag includes >= C4
           const pj = getCachedStaffPos(nj.midiNumber, isLeft ? "bass" : "treble");
+          const sj = spellMidiWithKey(nj.midiNumber, engraving.key);
+          const stepJ = pj.clef === "treble" ? sj.step - 2 : sj.step + 10;
           const yj =
             pj.clef === "treble"
-              ? trebleBottomY - pj.lineOffset * (lineSpacing / 2)
-              : bassBottomY - pj.lineOffset * (lineSpacing / 2);
+              ? trebleBottomY - stepJ * (lineSpacing / 2)
+              : bassBottomY - stepJ * (lineSpacing / 2);
           if (yj < minChordY) minChordY = yj;
           if (yj > maxChordY) maxChordY = yj;
+          if (stepJ < minStep) minStep = stepJ;
+          if (stepJ > maxStep) maxStep = stepJ;
         }
+        // Section 5: stem direction by furthest note from middle line (staffStep = 4)
+        const distTop = maxStep - 4;
+        const distBottom = 4 - minStep;
+        const stemUp = distBottom > distTop;
         const stemX = Math.round(stemUp ? noteX + headRx - 1 : noteX - headRx + 1) + 0.5;
         const bassTopY = bassBottomY - 4 * lineSpacing;
         const clampedMinY = isLeft ? Math.max(minChordY, bassTopY - lineSpacing * 0.5) : minChordY;
         const clampedMaxY = !isLeft ? Math.min(maxChordY, trebleBottomY + lineSpacing * 1.5) : maxChordY;
         const stemStartY = stemUp ? clampedMaxY : clampedMinY;
-        const stemTipY = stemUp ? clampedMinY - stemLen : clampedMaxY + stemLen;
+        const midLineY = isLeft ? bassBottomY - 2 * lineSpacing : trebleBottomY - 2 * lineSpacing;
+        let stemTipY = stemUp ? clampedMinY - stemLen : clampedMaxY + stemLen;
+        if (stemUp && stemTipY > midLineY) stemTipY = midLineY;
+        if (!stemUp && stemTipY < midLineY) stemTipY = midLineY;
         ctx.beginPath();
         ctx.moveTo(stemX, stemStartY);
         ctx.lineTo(stemX, stemTipY);
