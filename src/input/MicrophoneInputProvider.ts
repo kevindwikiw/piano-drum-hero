@@ -36,13 +36,17 @@ export class MicrophoneInputProvider implements InputProvider {
       void this.audioCtx.resume().catch(() => {});
     }
 
-    this.stream = await navigator.mediaDevices.getUserMedia({
-      audio: {
-        echoCancellation: false,
-        noiseSuppression: false,
-        autoGainControl: false,
-      },
-    });
+    try {
+      this.stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          echoCancellation: false,
+          noiseSuppression: false,
+          autoGainControl: false,
+        },
+      });
+    } catch {
+      this.stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    }
     if (this.audioCtx.state === "suspended") {
       await this.audioCtx.resume().catch(() => {});
     }
@@ -73,6 +77,12 @@ export class MicrophoneInputProvider implements InputProvider {
     highPass.connect(lowPass);
     lowPass.connect(compressor);
     compressor.connect(this.analyser);
+
+    // WebKit/iOS Safari requires the graph to reach destination (via 0-gain) or AnalyserNode stays silent
+    const silentGain = this.audioCtx.createGain();
+    silentGain.gain.value = 0;
+    this.analyser.connect(silentGain);
+    silentGain.connect(this.audioCtx.destination);
 
     this.buffer = new Float32Array(this.analyser.fftSize);
     this.scratch = createPitchScratch(this.analyser.fftSize);
