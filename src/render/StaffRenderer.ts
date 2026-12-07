@@ -406,9 +406,11 @@ export class StaffRenderer {
         ctx.lineWidth = 1.2;
         for (const ledgerStep of pos.ledgerLines) {
           const ledgerY =
-            pos.clef === "treble"
-              ? trebleBottomY - (ledgerStep - 2) * (lineSpacing / 2)
-              : bassBottomY - (ledgerStep - -10) * (lineSpacing / 2);
+            Math.round(
+              pos.clef === "treble"
+                ? trebleBottomY - (ledgerStep - 2) * (lineSpacing / 2)
+                : bassBottomY - (ledgerStep - -10) * (lineSpacing / 2)
+            ) + 0.5;
           ctx.beginPath();
           ctx.moveTo(noteX - ledgerHalfW, ledgerY);
           ctx.lineTo(noteX + ledgerHalfW, ledgerY);
@@ -487,7 +489,7 @@ export class StaffRenderer {
           if (yj < minChordY) minChordY = yj;
           if (yj > maxChordY) maxChordY = yj;
         }
-        const stemX = stemUp ? noteX + headRx - 1 : noteX - headRx + 1;
+        const stemX = Math.round(stemUp ? noteX + headRx - 1 : noteX - headRx + 1) + 0.5;
         const bassTopY = bassBottomY - 4 * lineSpacing;
         const clampedMinY = isLeft ? Math.max(minChordY, trebleBottomY + 4) : minChordY;
         const clampedMaxY = !isLeft ? Math.min(maxChordY, bassTopY - 4) : maxChordY;
@@ -499,13 +501,19 @@ export class StaffRenderer {
         ctx.stroke();
 
         const prevBeam: BeamInfo = isLeft ? (prevBeamLeft as BeamInfo) : (prevBeamRight as BeamInfo);
+        const anchorTime = notes[0]?.startTime ?? 0;
+        const sameBeat =
+          prevBeam !== null &&
+          Math.floor((note.startTime - anchorTime + 0.01) / beatSec) ===
+            Math.floor((prevBeam.time - anchorTime + 0.01) / beatSec);
         const canBeam =
           flagCount > 0 &&
           prevBeam !== null &&
+          sameBeat &&
           prevBeam.stemUp === stemUp &&
           note.startTime - prevBeam.time > 0.04 &&
           note.startTime - prevBeam.time <= beatSec * 0.65 &&
-          Math.abs(stemTipY - prevBeam.tipY) <= 14;
+          Math.abs(stemTipY - prevBeam.tipY) <= 12;
 
         if (canBeam && prevBeam) {
           ctx.save();
