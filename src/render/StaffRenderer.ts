@@ -1,7 +1,28 @@
 import type { SongNote } from "../song/types";
 import { midiToStaffPosition, type StaffNotePosition } from "./StaffMath";
+import {
+  computeVisibleAccidentals,
+  detectKeySignature,
+  spellMidiWithKey,
+  type AccidentalGlyph,
+  type KeySignature,
+} from "./engraving";
 import { findFirstNoteIndex, getCachedMaxDuration } from "./noteWindow";
 import { THEMES, type AppTheme } from "./themes";
+
+const engravingCache = new WeakMap<
+  SongNote[],
+  { bpm: number; key: KeySignature; glyphs: AccidentalGlyph[] }
+>();
+function getCachedEngraving(notes: SongNote[], bpm: number) {
+  const cached = engravingCache.get(notes);
+  if (cached && cached.bpm === bpm) return cached;
+  const key = detectKeySignature(notes);
+  const glyphs = computeVisibleAccidentals(notes, key, bpm);
+  const entry = { bpm, key, glyphs };
+  engravingCache.set(notes, entry);
+  return entry;
+}
 
 export interface StaffConfig {
   height: number;
@@ -34,11 +55,12 @@ export class StaffRenderer {
     trebleBottomY: number,
     bassBottomY: number,
     isFullMode: boolean,
-    theme: AppTheme
+    theme: AppTheme,
+    keyFifths: number = 0
   ): HTMLCanvasElement | null {
     if (typeof document === "undefined") return null;
 
-    const key = `${width}x${height}x${dpr}x${isFullMode ? 1 : 0}x${theme.id}`;
+    const key = `${width}x${height}x${dpr}x${isFullMode ? 1 : 0}x${theme.id}x${keyFifths}`;
     if (this.bgCacheCanvas && this.bgCacheKey === key) {
       return this.bgCacheCanvas;
     }
@@ -64,7 +86,8 @@ export class StaffRenderer {
       trebleBottomY,
       bassBottomY,
       isFullMode,
-      theme
+      theme,
+      keyFifths
     );
     cctx.restore();
 
@@ -81,7 +104,8 @@ export class StaffRenderer {
     trebleBottomY: number,
     bassBottomY: number,
     isFullMode: boolean,
-    theme: AppTheme
+    theme: AppTheme,
+    keyFifths: number = 0
   ): void {
     ctx.fillStyle = isFullMode ? theme.staffBgFull : theme.staffBgCompact;
     ctx.fillRect(0, 0, width, height);
@@ -138,6 +162,28 @@ export class StaffRenderer {
     ctx.font = `700 ${labelFontSize}px -apple-system, sans-serif`;
     ctx.fillText("LH", isFullMode ? 54 : 38, bassBottomY - lineSpacing * 1.4);
 
+    // Key Signature (♯ or ♭) placed right after Clefs
+    if (keyFifths !== 0) {
+      const sharpTreble = [8, 5, 9, 6, 3, 7, 4];
+      const sharpBass = [6, 3, 7, 4, 1, 5, 2];
+      const flatTreble = [4, 7, 3, 6, 2, 5, 1];
+      const flatBass = [2, 5, 1, 4, 0, 3, -1];
+      const count = Math.min(7, Math.abs(keyFifths));
+      const glyph = keyFifths > 0 ? "♯" : "♭";
+      const tOffsets = keyFifths > 0 ? sharpTreble : flatTreble;
+      const bOffsets = keyFifths > 0 ? sharpBass : flatBass;
+      const startX = isFullMode ? 74 : 55;
+      const stepX = isFullMode ? 7.5 : 5.5;
+      ctx.font = `bold ${isFullMode ? Math.round(lineSpacing * 1.15) : 9.5}px sans-serif`;
+      for (let k = 0; k < count; k++) {
+        const kx = startX + k * stepX;
+        ctx.fillStyle = theme.rhWhiteHex;
+        ctx.fillText(glyph, kx, trebleBottomY - tOffsets[k] * (lineSpacing / 2) + 3.5);
+        ctx.fillStyle = theme.lhWhiteHex;
+        ctx.fillText(glyph, kx, bassBottomY - bOffsets[k] * (lineSpacing / 2) + 3.5);
+      }
+    }
+
     // 5 horizontal lines for Treble & Bass clefs
     ctx.strokeStyle = isFullMode ? theme.staffLineFull : theme.staffLineCompact;
     ctx.lineWidth = 1;
@@ -170,12 +216,15 @@ export class StaffRenderer {
 
     const isFullMode = height > 180;
     const beatSec = 60 / Math.max(40, Math.min(260, bpm || 120));
+    const engraving = getCachedEngraving(notes, bpm);
+    const keyFifths = engraving.key.fifths;
+    const sigPad = keyFifths !== 0 ? Math.min(7, Math.abs(keyFifths)) * (isFullMode ? 7.5 : 5.5) + 6 : 0;
     const lineSpacing = isFullMode
       ? Math.min(18, Math.max(10, Math.floor(height * 0.042)))
       : height < 134
         ? 6
         : 6.5;
-    const staffMarginLeft = isFullMode ? 96 : 70;
+    const staffMarginLeft = (isFullMode ? 96 : 70) + sigPad;
 
     let trebleBottomY: number;
     let bassBottomY: number;
@@ -207,7 +256,8 @@ export class StaffRenderer {
       trebleBottomY,
       bassBottomY,
       isFullMode,
-      theme
+      theme,
+      keyFifths
     );
     if (bgCache) {
       ctx.drawImage(bgCache, 0, 0, width, height);
@@ -360,26 +410,49 @@ export class StaffRenderer {
     let chordGroupTime = -999;
     let chordGroupX = 0;
 
+    let prevNoteTimeRight = -Infinity;
+    let prevLineRight = -999;
+    let prevNoteTimeLeft = -Infinity;
+    let prevLineLeft = -999;
+
     for (let i = startIdx; i < notes.length; i++) {
       const note = notes[i];
       const timeDiff = note.startTime - currentTime;
-      const noteX = playheadX + timeDiff * pixelsPerSecond;
+      const baseNoteX = playheadX + timeDiff * pixelsPerSecond;
 
-      if (noteX > width + 20) break;
+      if (baseNoteX > width + 20) break;
 
-      const tailEndX = noteX + note.duration * pixelsPerSecond;
+      const tailEndX = baseNoteX + note.duration * pixelsPerSecond;
       if (tailEndX < staffMarginLeft - 20) continue;
 
-      const pos = getCachedStaffPos(note.midiNumber, note.hand === "left" ? "bass" : "treble");
+      const isLeft = note.hand === "left";
+      const pos = getCachedStaffPos(note.midiNumber, isLeft ? "bass" : "treble");
+      const spelled = spellMidiWithKey(note.midiNumber, engraving.key);
+      const effLineOffset = pos.clef === "treble" ? spelled.step - 2 : spelled.step + 10;
+
+      // Notehead Collision (2nd interval): offset colliding notehead to the right of the stem
+      let noteX = baseNoteX;
+      if (isLeft) {
+        if (Math.abs(note.startTime - prevNoteTimeLeft) <= 0.035 && Math.abs(effLineOffset - prevLineLeft) === 1) {
+          noteX = baseNoteX + headRx * 1.7;
+        }
+        prevNoteTimeLeft = note.startTime;
+        prevLineLeft = effLineOffset;
+      } else {
+        if (Math.abs(note.startTime - prevNoteTimeRight) <= 0.035 && Math.abs(effLineOffset - prevLineRight) === 1) {
+          noteX = baseNoteX + headRx * 1.7;
+        }
+        prevNoteTimeRight = note.startTime;
+        prevLineRight = effLineOffset;
+      }
+
       const isPlayingNow = currentTime >= note.startTime - 0.06 && currentTime <= note.startTime + note.duration;
       const isTarget = isPlayingNow;
 
       const noteY =
         pos.clef === "treble"
-          ? trebleBottomY - pos.lineOffset * (lineSpacing / 2)
-          : bassBottomY - pos.lineOffset * (lineSpacing / 2);
-
-      const isLeft = note.hand === "left";
+          ? trebleBottomY - effLineOffset * (lineSpacing / 2)
+          : bassBottomY - effLineOffset * (lineSpacing / 2);
       const headColor = isTarget
         ? theme.staffTargetNoteHex
         : isLeft
@@ -459,11 +532,12 @@ export class StaffRenderer {
         ctx.fill();
       }
 
-      // Accidental (# sharp)
-      if (pos.isAccidental) {
+      // Accidental (bar-level state-tracked: ♯, ♭, or ♮ only when deviating from Key Signature)
+      const accGlyph = engraving.glyphs[i] ?? "";
+      if (accGlyph) {
         ctx.fillStyle = headColor;
         ctx.font = `bold ${isFullMode ? 13 : 10}px sans-serif`;
-        ctx.fillText("♯", noteX - headRx - 8, noteY + 4);
+        ctx.fillText(accGlyph, noteX - headRx - 8, noteY + 4);
       }
 
       // Note stem + beaming / 8th-16th flags: draw ONCE per chord slice per hand
