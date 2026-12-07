@@ -188,13 +188,17 @@ export class StaffRenderer {
       const tOffsets = keyFifths > 0 ? sharpTreble : flatTreble;
       const bOffsets = keyFifths > 0 ? sharpBass : flatBass;
       ctx.font = `bold ${isFullMode ? Math.round(lineSpacing * 1.15) : 9.5}px sans-serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
       for (let k = 0; k < sigCount; k++) {
         const kx = keyStartX + k * sigStepX;
         ctx.fillStyle = theme.rhWhiteHex;
-        ctx.fillText(glyph, kx, trebleBottomY - tOffsets[k] * (lineSpacing / 2) + 3.5);
+        ctx.fillText(glyph, kx, trebleBottomY - tOffsets[k] * (lineSpacing / 2));
         ctx.fillStyle = theme.lhWhiteHex;
-        ctx.fillText(glyph, kx, bassBottomY - bOffsets[k] * (lineSpacing / 2) + 3.5);
+        ctx.fillText(glyph, kx, bassBottomY - bOffsets[k] * (lineSpacing / 2));
       }
+      ctx.textAlign = "left";
+      ctx.textBaseline = "alphabetic";
     }
 
     // 5. Time Signature (4/4) in Full Mode
