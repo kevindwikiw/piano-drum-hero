@@ -545,8 +545,9 @@ export class StaffRenderer {
         else prevBeamRight = null;
       }
 
-      // Fingering number (1-5) queued per chord slice so RH stacks cleanly above chord & LH below chord without clipping
-      if (note.finger) {
+      // Fingering number (1-5): in compact mode, show only for the active/playhead slice so upcoming bars stay clean
+      const showCompactFinger = isFullMode || isTarget || Math.abs(note.startTime - currentTime) <= 0.35;
+      if (note.finger && showCompactFinger) {
         if (Math.abs(note.startTime - chordGroupTime) > 0.035) {
           flushChordFingers(chordGroupX);
           chordGroupTime = note.startTime;
