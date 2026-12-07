@@ -481,6 +481,7 @@ export class StaffRenderer {
         for (let j = i + 1; j < notes.length && Math.abs(notes[j].startTime - note.startTime) <= 0.035; j++) {
           const nj = notes[j];
           if ((nj.hand === "left" || (!nj.hand && nj.midiNumber < 60)) !== isLeft) continue;
+          if (isLeft && nj.midiNumber >= 60) continue; // Keep LH stem inside Bass Clef even if MIDI hand-tag includes >= C4
           const pj = midiToStaffPosition(nj.midiNumber, isLeft ? "bass" : "treble");
           const yj =
             pj.clef === "treble"
@@ -491,7 +492,7 @@ export class StaffRenderer {
         }
         const stemX = Math.round(stemUp ? noteX + headRx - 1 : noteX - headRx + 1) + 0.5;
         const bassTopY = bassBottomY - 4 * lineSpacing;
-        const clampedMinY = isLeft ? Math.max(minChordY, bassTopY - lineSpacing * 1.5) : minChordY;
+        const clampedMinY = isLeft ? Math.max(minChordY, bassTopY - lineSpacing * 0.5) : minChordY;
         const clampedMaxY = !isLeft ? Math.min(maxChordY, trebleBottomY + lineSpacing * 1.5) : maxChordY;
         const stemStartY = stemUp ? clampedMaxY : clampedMinY;
         const stemTipY = stemUp ? clampedMinY - stemLen : clampedMaxY + stemLen;
@@ -537,7 +538,7 @@ export class StaffRenderer {
             const dirY = stemUp ? 1 : -1;
             ctx.beginPath();
             ctx.moveTo(stemX, fy);
-            ctx.quadraticCurveTo(stemX + 7, fy + 4 * dirY, stemX + 5.5, fy + 10 * dirY);
+            ctx.bezierCurveTo(stemX + 3, fy + 4 * dirY, stemX + 8, fy + 6 * dirY, stemX + 5.5, fy + 11 * dirY);
             ctx.stroke();
           }
         }
