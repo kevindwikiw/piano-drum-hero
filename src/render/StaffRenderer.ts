@@ -241,7 +241,7 @@ export class StaffRenderer {
     let bassBottomY: number;
     if (isFullMode) {
       const staffHeightEach = 4 * lineSpacing;
-      const gapBetweenStaves = Math.max(36, lineSpacing * 3.8);
+      const gapBetweenStaves = Math.max(48, lineSpacing * 6.0);
       const totalGrandHeight = staffHeightEach * 2 + gapBetweenStaves;
       const topY = Math.max(34, (height - totalGrandHeight) * 0.5);
       trebleBottomY = topY + staffHeightEach;
@@ -547,8 +547,11 @@ export class StaffRenderer {
       const accGlyph = engraving.glyphs[i] ?? "";
       if (accGlyph) {
         ctx.fillStyle = headColor;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
         ctx.font = `bold ${isFullMode ? 13 : 10}px sans-serif`;
-        ctx.fillText(accGlyph, noteX - headRx - 8, noteY + 4);
+        ctx.fillText(accGlyph, noteX - headRx - 6, noteY);
+        ctx.textAlign = "left";
       }
 
       // Note stem + beaming / 8th-16th flags: draw ONCE per chord slice per hand
@@ -593,6 +596,9 @@ export class StaffRenderer {
         let stemTipY = stemUp ? clampedMinY - stemLen : clampedMaxY + stemLen;
         if (stemUp && stemTipY > midLineY) stemTipY = midLineY;
         if (!stemUp && stemTipY < midLineY) stemTipY = midLineY;
+        if (isLeft && stemUp) {
+          stemTipY = Math.max(stemTipY, trebleBottomY + lineSpacing * 1.5);
+        }
         ctx.beginPath();
         ctx.moveTo(stemX, stemStartY);
         ctx.lineTo(stemX, stemTipY);
