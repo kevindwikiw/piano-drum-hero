@@ -130,16 +130,19 @@ export function autoCorrelateWithScratch(
  * Goertzel algorithm to compute power of a specific frequency in the buffer.
  */
 function goertzelPower(buffer: Float32Array, sampleRate: number, targetFreq: number): number {
-  const k = Math.round((buffer.length * targetFreq) / sampleRate);
-  const w = (2 * Math.PI * k) / buffer.length;
+  const n = buffer.length;
+  const k = (n * targetFreq) / sampleRate;
+  const w = (2 * Math.PI * k) / n;
   const coeff = 2 * Math.cos(w);
+  const hannStep = (2 * Math.PI) / Math.max(1, n - 1);
 
   let q0 = 0;
   let q1 = 0;
   let q2 = 0;
 
-  for (let i = 0; i < buffer.length; i++) {
-    q0 = coeff * q1 - q2 + buffer[i];
+  for (let i = 0; i < n; i++) {
+    const win = 0.5 * (1 - Math.cos(hannStep * i));
+    q0 = coeff * q1 - q2 + buffer[i] * win;
     q2 = q1;
     q1 = q0;
   }
@@ -244,8 +247,9 @@ export function detectMultiPitchFromBuffer(
     const f0 = midiToFrequency(midi);
     const p1 = goertzelPower(buffer, sampleRate, f0);
     const p2 = goertzelPower(buffer, sampleRate, f0 * 2);
-    const ratio = (p1 + p2) / (buffer.length * buffer.length) / avgSq;
-    if (ratio > 0.14) {
+    const p3 = goertzelPower(buffer, sampleRate, f0 * 3);
+    const ratio = (p1 + p2 + 0.5 * p3) / (buffer.length * buffer.length) / avgSq;
+    if (ratio > 0.045) {
       found.push(midi);
     }
   }

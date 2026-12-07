@@ -13,8 +13,7 @@ export class MicrophoneInputProvider implements InputProvider {
   private callback: ((event: NoteEvent) => void) | null = null;
   private detector = new AudioDetector(0.012);
   private expectedMidis: number[] = [];
-  private lastReportedMidi: number | null = null;
-  private lastReportedTime = 0;
+  private lastMidiTime = new Map<number, number>();
   private scratch: PitchScratch | null = null;
   private buffer: Float32Array<ArrayBuffer> | null = null;
   private worker: Worker | null = null;
@@ -118,8 +117,14 @@ export class MicrophoneInputProvider implements InputProvider {
       this.analyser.getFloatTimeDomainData(this.buffer);
 
       const isOnset = this.detector.isOnset(this.buffer);
-      // Skip pitch detection unless an acoustic onset occurred
-      if (!isOnset) return;
+      // Chord soft-onset: when waiting for 2+ simultaneous notes, allow Goertzel check while energy is active
+      let hasChordEnergy = false;
+      if (!isOnset && this.expectedMidis.length > 1) {
+        let sumSq = 0;
+        for (let i = 0; i < this.buffer.length; i++) sumSq += this.buffer[i] * this.buffer[i];
+        hasChordEnergy = Math.sqrt(sumSq / this.buffer.length) >= 0.012;
+      }
+      if (!isOnset && !hasChordEnergy) return;
 
       const now = Date.now();
       const sampleRate = this.audioCtx.sampleRate;
@@ -145,9 +150,9 @@ export class MicrophoneInputProvider implements InputProvider {
   }
 
   private emitDetectedNote(struckMidi: number, now: number): void {
-    if (struckMidi !== this.lastReportedMidi || now - this.lastReportedTime > 90) {
-      this.lastReportedMidi = struckMidi;
-      this.lastReportedTime = now;
+    const prevTime = this.lastMidiTime.get(struckMidi) ?? 0;
+    if (now - prevTime > 120) {
+      this.lastMidiTime.set(struckMidi, now);
 
       this.callback?.({
         note: midiToNoteName(struckMidi),
@@ -158,7 +163,7 @@ export class MicrophoneInputProvider implements InputProvider {
       });
 
       setTimeout(() => {
-        if (this.lastReportedMidi === struckMidi) {
+        if (this.lastMidiTime.get(struckMidi) === now) {
           this.callback?.({
             note: midiToNoteName(struckMidi),
             midiNumber: struckMidi,
