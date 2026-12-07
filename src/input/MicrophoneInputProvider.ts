@@ -11,7 +11,7 @@ export class MicrophoneInputProvider implements InputProvider {
   private stream: MediaStream | null = null;
   private timerId: ReturnType<typeof setInterval> | null = null;
   private callback: ((event: NoteEvent) => void) | null = null;
-  private detector = new AudioDetector();
+  private detector = new AudioDetector(0.012);
   private expectedMidis: number[] = [];
   private lastReportedMidi: number | null = null;
   private lastReportedTime = 0;

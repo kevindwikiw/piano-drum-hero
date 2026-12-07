@@ -57,7 +57,7 @@ export function autoCorrelateWithScratch(
   }
 
   const rms = Math.sqrt(sumSquares / size);
-  if (rms < 0.015) {
+  if (rms < 0.008) {
     return null; // Silence or pure DC
   }
 
