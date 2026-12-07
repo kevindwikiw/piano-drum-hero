@@ -169,7 +169,7 @@ export function computeTargetFingerXs(
   }
 
   // 4. Prevent idle fingers from stacking on active fingers or adjacent idle fingers
-  const minGap = fingerStep * 0.35;
+  const minGap = fingerStep * 0.48;
   for (let pass = 0; pass < 2; pass++) {
     for (let f = 2; f <= 5; f++) {
       const prev = f - 1;
@@ -609,6 +609,14 @@ export class PianoRenderer {
       if (stillMoving) {
         this.handAnimating = true;
       }
+      const dir = hand === "right" ? 1 : -1;
+      const whiteW = layout.whiteKeys[0]?.width || 24;
+      const animMinGap = Math.max(12, whiteW) * 0.48;
+      for (let f = 2; f <= 5; f++) {
+        if ((prev[f] - prev[f - 1]) * dir < animMinGap) {
+          prev[f] = prev[f - 1] + animMinGap * dir;
+        }
+      }
       drawXs = prev;
     }
 
@@ -639,6 +647,7 @@ export class PianoRenderer {
     ctx.fillText(isLeft ? "LH" : "RH", (palmLeft + palmRight) / 2, baseY + 10);
 
     const fingerLengths = [16, 24, 27, 24, 18];
+    const whiteW = layout.whiteKeys[0]?.width || 24;
     for (let f = 1; f <= 5; f++) {
       const fx = getFingerX(f);
       const len = fingerLengths[f - 1];
@@ -646,7 +655,7 @@ export class PianoRenderer {
         ? activeFingers.includes(f)
         : f === activeFinger;
       const fy = baseY - len;
-      const fw = isActive ? 14 : 11;
+      const fw = Math.min(isActive ? 14 : 11, Math.max(8, whiteW * (isActive ? 0.56 : 0.44)));
 
       ctx.fillStyle = isActive ? `rgba(${baseRgb}, 0.96)` : `rgba(${baseRgb}, 0.24)`;
       ctx.strokeStyle = isActive ? "#ffffff" : `rgba(${baseRgb}, 0.62)`;
