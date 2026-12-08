@@ -92,6 +92,7 @@ const selectGuitarTone = document.getElementById("select-guitar-tone") as HTMLSe
 const btnMicTest = document.getElementById("btn-mic-test") as HTMLButtonElement | null;
 const micTestStatus = document.getElementById("mic-test-status") as HTMLSpanElement | null;
 const selectView = document.getElementById("select-view") as HTMLSelectElement;
+const selectReadingAid = document.getElementById("select-reading-aid") as HTMLSelectElement | null;
 const selectTheme = document.getElementById("select-theme") as HTMLSelectElement;
 const metaThemeColor = document.getElementById("meta-theme-color") as HTMLMetaElement | null;
 const selectInput = document.getElementById("select-input") as HTMLSelectElement;
@@ -122,6 +123,9 @@ const btnEndReplay = document.getElementById("btn-end-replay") as HTMLButtonElem
 const timelineSlider = document.getElementById("timeline-slider") as HTMLInputElement;
 const timelineCur = document.getElementById("timeline-cur") as HTMLElement;
 const timelineTotal = document.getElementById("timeline-total") as HTMLElement;
+const selectSpeed = document.getElementById("select-speed") as HTMLSelectElement | null;
+const btnMetronome = document.getElementById("btn-metronome") as HTMLButtonElement | null;
+const btnAbLoop = document.getElementById("btn-ab-loop") as HTMLButtonElement | null;
 
 const FINGERING_STORAGE_KEY = "piano-hero:fingering";
 function loadSavedFingeringStyle(): FingeringStyle {
@@ -137,6 +141,113 @@ function loadSavedFingeringStyle(): FingeringStyle {
 let currentFingeringStyle: FingeringStyle = loadSavedFingeringStyle();
 if (selectFingering) {
   selectFingering.value = currentFingeringStyle;
+}
+
+const READING_AID_STORAGE_KEY = "piano-hero:reading-aid";
+function loadSavedBeginnerAids(): boolean {
+  try {
+    return typeof localStorage !== "undefined" && localStorage.getItem(READING_AID_STORAGE_KEY) === "beginner";
+  } catch {
+    return false;
+  }
+}
+let beginnerAidsEnabled = loadSavedBeginnerAids();
+if (selectReadingAid) {
+  selectReadingAid.value = beginnerAidsEnabled ? "beginner" : "standard";
+}
+
+let metronomeEnabled = false;
+let lastMetronomeBeat = -1;
+let abLoopStart: number | null = null;
+let abLoopEnd: number | null = null;
+
+function syncAbLoopUI() {
+  if (abLoopStart !== null && abLoopEnd !== null && abLoopEnd > abLoopStart + 0.1) {
+    engine.setAbLoop({ start: abLoopStart, end: abLoopEnd });
+    if (btnAbLoop) {
+      btnAbLoop.textContent = "Clear A–B";
+      btnAbLoop.classList.add("active");
+    }
+  } else if (abLoopStart !== null) {
+    engine.setAbLoop(null);
+    if (btnAbLoop) {
+      btnAbLoop.textContent = "Set B";
+      btnAbLoop.classList.add("active");
+    }
+  } else {
+    engine.setAbLoop(null);
+    if (btnAbLoop) {
+      btnAbLoop.textContent = "Loop A–B";
+      btnAbLoop.classList.remove("active");
+    }
+  }
+  forceRender = true;
+}
+
+if (selectSpeed) {
+  selectSpeed.addEventListener("change", () => {
+    const rate = parseFloat(selectSpeed.value) || 1;
+    engine.setPlaybackRate(rate);
+    showToast(`Speed: ${rate}x`);
+  });
+}
+
+if (btnMetronome) {
+  btnMetronome.addEventListener("click", () => {
+    metronomeEnabled = !metronomeEnabled;
+    lastMetronomeBeat = -1;
+    btnMetronome.classList.toggle("active", metronomeEnabled);
+    btnMetronome.setAttribute("aria-pressed", String(metronomeEnabled));
+    showToast(metronomeEnabled ? "Metronome: ON" : "Metronome: OFF");
+  });
+}
+
+if (btnAbLoop) {
+  btnAbLoop.addEventListener("click", () => {
+    const t = engine.getCurrentTime();
+    if (abLoopStart === null) {
+      abLoopStart = t;
+      abLoopEnd = null;
+      showToast("Loop Point A set — click again for B");
+    } else if (abLoopEnd === null) {
+      if (t > abLoopStart + 0.3) {
+        abLoopEnd = t;
+        showToast("A–B Loop active");
+      } else {
+        // Default 4-beat loop if clicked at same spot
+        const beatSec = 60 / (currentSong.bpm || 120);
+        abLoopEnd = abLoopStart + beatSec * 4;
+        showToast("1-bar A–B Loop active");
+      }
+    } else {
+      abLoopStart = null;
+      abLoopEnd = null;
+      showToast("A–B Loop cleared");
+    }
+    syncAbLoopUI();
+  });
+}
+
+if (staffCanvas) {
+  staffCanvas.addEventListener("click", (e) => {
+    if (currentInstrument !== "piano" || viewMode !== "staff") return;
+    const rect = staffCanvas.getBoundingClientRect();
+    const hit = staffRenderer.hitTestPage(e.clientX - rect.left, e.clientY - rect.top);
+    if (!hit) return;
+    if (hit.type === "prevPage") {
+      staffRenderer.shiftPage(-1);
+      forceRender = true;
+    } else if (hit.type === "nextPage") {
+      staffRenderer.shiftPage(1);
+      forceRender = true;
+    } else if (hit.type === "measure") {
+      staffRenderer.resetPageOverride();
+      engine.seekTo(hit.startTime);
+      syncTransportUI(hit.startTime);
+      forceRender = true;
+      showToast(`Jumped to M${hit.measureIdx + 1}`);
+    }
+  });
 }
 
 // Helper to create playable song with hand partitioning & ergonomic fingering (1-5) for Piano,
@@ -228,6 +339,9 @@ const guitarStaffRenderer = new GuitarStaffRenderer();
 const guitarSynth = new AcousticGuitarSynth();
 const savedGuitarTone = (localStorage.getItem("guitarTone") || "acoustic") as import("./audio/guitarSynth").GuitarTone;
 guitarSynth.setTone(savedGuitarTone);
+if (rowGuitarTone) {
+  rowGuitarTone.style.display = "none";
+}
 if (selectGuitarTone) {
   selectGuitarTone.value = savedGuitarTone;
   selectGuitarTone.addEventListener("change", () => {
@@ -1501,6 +1615,19 @@ selectView.addEventListener("change", () => {
   showToast(`View: ${selectView.options[selectView.selectedIndex].text.replace("View: ", "")}`);
 });
 
+if (selectReadingAid) {
+  selectReadingAid.addEventListener("change", () => {
+    beginnerAidsEnabled = selectReadingAid.value === "beginner";
+    try {
+      localStorage.setItem(READING_AID_STORAGE_KEY, beginnerAidsEnabled ? "beginner" : "standard");
+    } catch {
+      // ignore
+    }
+    forceRender = true;
+    showToast(beginnerAidsEnabled ? "Beginner Aids: ON" : "Reading Aid: Standard");
+  });
+}
+
 selectTheme.addEventListener("change", () => {
   const id = selectTheme.value as ThemeId;
   applyTheme(id);
@@ -1772,9 +1899,23 @@ function gameLoop(now: number) {
   // Update game state before deciding whether a visual redraw is needed
   const useWebGL = glWaterfall.isSupported();
   if (isPlaying) {
+    const prevT = engine.getCurrentTime();
     engine.update(deltaTime);
+    const nextT = engine.getCurrentTime();
+    if (nextT < prevT) {
+      staffRenderer.resetPageOverride();
+    }
+    if (metronomeEnabled && nextT > prevT + 0.0001) {
+      const beatSec = 60 / Math.max(40, Math.min(260, currentSong.bpm || 120));
+      const numBeats = currentSong.timeSignature?.numerator ?? 4;
+      const curBeat = Math.floor(nextT / beatSec);
+      if (curBeat !== lastMetronomeBeat) {
+        lastMetronomeBeat = curBeat;
+        pianoSynth.playMetronomeClick(curBeat % numBeats === 0);
+      }
+    }
   } else if (isDemoPlaying) {
-    const nextDemoTime = engine.getCurrentTime() + deltaTime;
+    const nextDemoTime = engine.getCurrentTime() + deltaTime * engine.getPlaybackRate();
     const demoNotes = engine.getNotes();
     collectNotesInWindow(demoNotes, demoPrevTime, nextDemoTime, reusableDemoNotes);
     for (let i = 0; i < reusableDemoNotes.length; i++) {
@@ -1789,8 +1930,23 @@ function gameLoop(now: number) {
         pianoSynth.playNote(n.midiNumber, n.duration, n.velocity ?? 92);
       }
     }
-    demoPrevTime = nextDemoTime;
-    engine.seekTo(nextDemoTime);
+    if (metronomeEnabled) {
+      const beatSec = 60 / Math.max(40, Math.min(260, currentSong.bpm || 120));
+      const numBeats = currentSong.timeSignature?.numerator ?? 4;
+      const curBeat = Math.floor(nextDemoTime / beatSec);
+      if (curBeat !== lastMetronomeBeat) {
+        lastMetronomeBeat = curBeat;
+        pianoSynth.playMetronomeClick(curBeat % numBeats === 0);
+      }
+    }
+    const loop = engine.getAbLoop();
+    if (loop && nextDemoTime >= loop.end) {
+      demoPrevTime = loop.start;
+      engine.seekTo(loop.start);
+    } else {
+      demoPrevTime = nextDemoTime;
+      engine.seekTo(nextDemoTime);
+    }
     if (nextDemoTime >= cachedSongDuration) {
       stopDemo();
       showToast("Demo finished. Click Start to play!");
@@ -2166,7 +2322,10 @@ function gameLoop(now: number) {
         staffHeight,
         reusableTargetMidis,
         currentSong.bpm || 120,
-        currentTheme
+        currentTheme,
+        beginnerAidsEnabled,
+        currentSong.timeSignature,
+        engine.getAbLoop()
       );
     }
     staffCtx.restore();
@@ -2260,6 +2419,20 @@ requestAnimationFrame(gameLoop);
 
 if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
   window.addEventListener("load", () => {
+    const isLocal = window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1";
+    if (isLocal) {
+      void navigator.serviceWorker
+        .getRegistrations()
+        .then((regs) => Promise.all(regs.map((r) => r.unregister())))
+        .catch(() => {});
+      if (typeof caches !== "undefined") {
+        void caches
+          .keys()
+          .then((keys) => Promise.all(keys.map((k) => caches.delete(k))))
+          .catch(() => {});
+      }
+      return;
+    }
     void navigator.serviceWorker.register("/sw.js").catch(() => {});
   });
 }

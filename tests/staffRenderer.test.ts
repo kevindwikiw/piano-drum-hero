@@ -1,5 +1,6 @@
 import { describe, it, expect } from "bun:test";
 import { StaffRenderer } from "../src/render/StaffRenderer";
+import { detectChordSymbol } from "../src/render/SheetPageLayout";
 import type { SongNote } from "../src/song/types";
 
 describe("StaffRenderer", () => {
@@ -61,5 +62,12 @@ describe("StaffRenderer", () => {
         expect(item.y).toBeLessThanOrEqual(h - 3);
       }
     }
+  });
+
+  it("detects standard triad, minor, and slash chord symbols cleanly", () => {
+    expect(detectChordSymbol([48, 60, 64, 67])).toBe("C");       // C3 + C4 E4 G4
+    expect(detectChordSymbol([48, 65, 69, 72])).toBe("F/C");     // C3 + F4 A4 C5
+    expect(detectChordSymbol([41, 65, 68, 72], true)).toBe("Fm"); // F2 + F4 Ab4 C5
+    expect(detectChordSymbol([48, 60])).toBeNull();              // fewer than 3 pitch classes
   });
 });

@@ -48,6 +48,7 @@ export function parseMusicXml(xmlText: string, fileName: string = "Custom MusicX
 
   let divisions = 1;
   let bpm = 120;
+  let timeSignature: { numerator: number; denominator: number } | undefined;
   let currentSeconds = 0;
   let lastNoteStartSeconds = 0;
 
@@ -78,6 +79,15 @@ export function parseMusicXml(xmlText: string, fileName: string = "Custom MusicX
         if (divText) {
           const parsedDiv = parseFloat(divText);
           if (parsedDiv > 0) divisions = parsedDiv;
+        }
+        const beatsText = getTagText(body, "beats");
+        const beatTypeText = getTagText(body, "beat-type");
+        if (beatsText && beatTypeText && !timeSignature) {
+          const num = parseInt(beatsText, 10);
+          const den = parseInt(beatTypeText, 10);
+          if (num > 0 && den > 0) {
+            timeSignature = { numerator: num, denominator: den };
+          }
         }
       } else if (tagName === "sound") {
         const tempoAttr = getAttr(attrs, "tempo");
@@ -207,6 +217,7 @@ export function parseMusicXml(xmlText: string, fileName: string = "Custom MusicX
     title,
     artist,
     bpm: Math.round(bpm),
+    timeSignature: timeSignature ?? { numerator: 4, denominator: 4 },
     duration: totalDuration,
     tracks,
   };

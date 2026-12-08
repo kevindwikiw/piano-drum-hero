@@ -1,6 +1,11 @@
 export type Hand = "right" | "left";
 export type DifficultyLevel = "easy" | "medium" | "hard" | "expert";
 
+export interface TimeSignature {
+  numerator: number;
+  denominator: number;
+}
+
 export interface SongNote {
   midiNumber: number;
   startTime: number;  // in seconds
@@ -25,6 +30,7 @@ export interface Song {
   title: string;
   artist: string;
   bpm: number;
+  timeSignature?: TimeSignature;
   duration: number; // in seconds
   instrument?: "piano" | "drum" | "guitar";
   difficulty?: DifficultyLevel;

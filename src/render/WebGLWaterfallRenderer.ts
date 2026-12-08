@@ -124,7 +124,7 @@ export class WebGLWaterfallRenderer {
       depth: false,
       stencil: false,
       powerPreference: "high-performance",
-      preserveDrawingBuffer: false,
+      preserveDrawingBuffer: true,
     });
     if (!gl) return;
 

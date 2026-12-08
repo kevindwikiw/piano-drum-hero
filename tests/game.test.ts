@@ -60,4 +60,19 @@ describe("GameEngine Modes & Timing", () => {
     const startTargets = engine.getCurrentTargetNotes();
     expect(startTargets[0].startTime).toBe(0.5);
   });
+
+  it("supports variable playbackRate and A-B section looping", () => {
+    const song = STARTER_SONGS[0];
+    const engine = new GameEngine(song, { mode: "rhythm" });
+    engine.setPlaybackRate(0.5);
+    engine.setAbLoop({ start: 1.0, end: 2.0 });
+    engine.seekTo(1.0);
+    engine.start();
+
+    engine.update(1.0); // scaledDt = 0.5s -> 1.5s
+    expect(engine.getCurrentTime()).toBeCloseTo(1.5, 4);
+
+    engine.update(1.2); // scaledDt = 0.6s -> 2.1s >= 2.0s -> wraps back to 1.0s
+    expect(engine.getCurrentTime()).toBeCloseTo(1.0, 4);
+  });
 });

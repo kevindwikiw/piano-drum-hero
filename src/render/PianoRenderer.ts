@@ -212,10 +212,13 @@ export class PianoRenderer {
       return targetMidi;
     }
     // Deadband hysteresis: ignore micro-shifts (< 1.1 semitones) on rapid adjacent notes
-    if (Math.abs(targetMidi - prev) < 1.1) {
+    const dist = Math.abs(targetMidi - prev);
+    if (dist < 1.1) {
       return Math.round(prev);
     }
-    const alpha = 1 - Math.exp(-6.5 * Math.max(0.001, dt));
+    // Match active-finger speed (22) on wide leaps (>= 5 semitones) so the whole hand moves together without stretching
+    const rate = dist >= 5 ? 22 : 12;
+    const alpha = 1 - Math.exp(-rate * Math.max(0.001, dt));
     const next = prev + (targetMidi - prev) * alpha;
     this.smoothedAnchorMidi[hand] = next;
     return Math.round(next);
@@ -595,7 +598,7 @@ export class PianoRenderer {
         for (let f = 1; f <= 5; f++) prev[f] = targetXs[f];
       }
     } else {
-      const alpha = 1 - Math.exp(-24 * guideDt);
+      const alpha = 1 - Math.exp(-22 * guideDt);
       let stillMoving = false;
       for (let f = 1; f <= 5; f++) {
         const diff = targetXs[f] - prev[f];
@@ -609,10 +612,14 @@ export class PianoRenderer {
       if (stillMoving) {
         this.handAnimating = true;
       }
+      // Keep idle fingers spaced apart without blocking active fingers from crossing (thumb-under / finger-over)
       const dir = hand === "right" ? 1 : -1;
       const whiteW = layout.whiteKeys[0]?.width || 24;
       const animMinGap = Math.max(12, whiteW) * 0.48;
       for (let f = 2; f <= 5; f++) {
+        const isCurrActive = activeFingers?.includes(f) || f === activeFinger || fingerToMidi?.has(f);
+        const isPrevActive = activeFingers?.includes(f - 1) || (f - 1) === activeFinger || fingerToMidi?.has(f - 1);
+        if (isCurrActive || isPrevActive) continue;
         if ((prev[f] - prev[f - 1]) * dir < animMinGap) {
           prev[f] = prev[f - 1] + animMinGap * dir;
         }
@@ -648,31 +655,36 @@ export class PianoRenderer {
 
     const fingerLengths = [16, 24, 27, 24, 18];
     const whiteW = layout.whiteKeys[0]?.width || 24;
-    for (let f = 1; f <= 5; f++) {
-      const fx = getFingerX(f);
-      const len = fingerLengths[f - 1];
-      const isActive = activeFingers && activeFingers.length > 0
-        ? activeFingers.includes(f)
-        : f === activeFinger;
-      const fy = baseY - len;
-      const fw = Math.min(isActive ? 14 : 11, Math.max(8, whiteW * (isActive ? 0.56 : 0.44)));
+    // Draw idle fingers first, then active fingers on top so thumb-under / cross-over passes cleanly
+    for (const activePass of [false, true]) {
+      for (let f = 1; f <= 5; f++) {
+        const isActive = activeFingers && activeFingers.length > 0
+          ? activeFingers.includes(f)
+          : f === activeFinger;
+        if (isActive !== activePass) continue;
 
-      ctx.fillStyle = isActive ? `rgba(${baseRgb}, 0.96)` : `rgba(${baseRgb}, 0.24)`;
-      ctx.strokeStyle = isActive ? "#ffffff" : `rgba(${baseRgb}, 0.62)`;
-      ctx.lineWidth = isActive ? 1.5 : 1;
+        const fx = getFingerX(f);
+        const len = fingerLengths[f - 1];
+        const fy = baseY - len;
+        const fw = Math.min(isActive ? 14 : 11, Math.max(8, whiteW * (isActive ? 0.56 : 0.44)));
 
-      ctx.beginPath();
-      ctx.roundRect(fx - fw / 2, fy, fw, len, fw / 2);
-      ctx.fill();
-      ctx.stroke();
+        ctx.fillStyle = isActive ? `rgba(${baseRgb}, 0.96)` : `rgba(${baseRgb}, 0.24)`;
+        ctx.strokeStyle = isActive ? "#ffffff" : `rgba(${baseRgb}, 0.62)`;
+        ctx.lineWidth = isActive ? 1.5 : 1;
 
-      // High-contrast ink on both active badge and resting ivory keys
-      ctx.fillStyle = isActive
-        ? (theme.id === "neon" ? "#0b0d14" : "#ffffff")
-        : "#2b231c";
-      ctx.font = `${isActive ? "800" : "700"} ${isActive ? 10 : 8.5}px -apple-system, sans-serif`;
-      ctx.textAlign = "center";
-      ctx.fillText(String(f), fx, fy + (isActive ? 11 : 9.5));
+        ctx.beginPath();
+        ctx.roundRect(fx - fw / 2, fy, fw, len, fw / 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // High-contrast ink on both active badge and resting ivory keys
+        ctx.fillStyle = isActive
+          ? (theme.id === "neon" ? "#0b0d14" : "#ffffff")
+          : "#2b231c";
+        ctx.font = `${isActive ? "800" : "700"} ${isActive ? 10 : 8.5}px -apple-system, sans-serif`;
+        ctx.textAlign = "center";
+        ctx.fillText(String(f), fx, fy + (isActive ? 11 : 9.5));
+      }
     }
 
     ctx.restore();

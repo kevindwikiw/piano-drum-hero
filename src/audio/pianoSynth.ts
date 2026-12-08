@@ -35,13 +35,13 @@ export class PianoSynth {
       if (!AudioCtx) return null;
       this.ctx = new AudioCtx();
       const comp = this.ctx.createDynamicsCompressor();
-      comp.threshold.value = -14;
-      comp.knee.value = 18;
-      comp.ratio.value = 4;
+      comp.threshold.value = -8;
+      comp.knee.value = 12;
+      comp.ratio.value = 3;
       comp.attack.value = 0.003;
       comp.release.value = 0.15;
       const master = this.ctx.createGain();
-      master.gain.value = 0.55;
+      master.gain.value = 0.92;
       master.connect(comp).connect(this.ctx.destination);
       this.masterGain = master;
     }
@@ -62,7 +62,7 @@ export class PianoSynth {
     const { ctx, out } = audio;
     const now = ctx.currentTime;
     const { fundamental, secondHarmonic } = computePianoHarmonics(midiNumber);
-    const velGain = Math.max(0.12, Math.min(1, velocity / 110)) * 0.42;
+    const velGain = Math.max(0.18, Math.min(1, velocity / 110)) * 0.68;
 
     const env = ctx.createGain();
     env.gain.setValueAtTime(0.001, now);
@@ -182,7 +182,7 @@ export class PianoSynth {
     src.playbackRate.value = Math.pow(2, (midiNumber - bestMidi) / 12);
 
     const gain = ctx.createGain();
-    const peak = Math.max(0.05, Math.min(1, (velocity / 127) * 0.75));
+    const peak = Math.max(0.15, Math.min(1.0, (velocity / 127) * 1.15));
     const now = ctx.currentTime;
     const stopAt = now + Math.max(0.08, durationSec) + 0.35;
     gain.gain.setValueAtTime(peak, now);
@@ -229,10 +229,29 @@ export class PianoSynth {
 
     const now = this.ctx.currentTime;
     const releaseAt = now + Math.max(0.08, Math.min(3.0, durationSec));
-    voice.gain.gain.setValueAtTime(0.18, releaseAt);
+    const holdGain = Math.max(0.08, Math.min(0.45, (velocity / 110) * 0.3));
+    voice.gain.gain.setValueAtTime(holdGain, releaseAt);
     voice.gain.gain.exponentialRampToValueAtTime(0.0008, releaseAt + 0.18);
     voice.osc1.stop(releaseAt + 0.2);
     voice.osc2.stop(releaseAt + 0.2);
+  }
+
+  public playMetronomeClick(accent: boolean): void {
+    const audio = this.ensureContext();
+    if (!audio) return;
+    const { ctx, out } = audio;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(accent ? 1180 : 880, now);
+    osc.frequency.exponentialRampToValueAtTime(accent ? 720 : 540, now + 0.035);
+    gain.gain.setValueAtTime(accent ? 0.16 : 0.1, now);
+    gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.045);
+    osc.connect(gain);
+    gain.connect(out);
+    osc.start(now);
+    osc.stop(now + 0.05);
   }
 
   public stopAll(): void {

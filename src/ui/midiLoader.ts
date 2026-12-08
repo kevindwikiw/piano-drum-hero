@@ -36,6 +36,7 @@ export function parseMidiFile(buffer: ArrayBuffer, fileName: string = "Custom So
 
   const rawTracks: RawTrack[] = [];
   const tempoEvents: { tick: number; tempoMicros: number }[] = [];
+  let timeSignature: { numerator: number; denominator: number } | undefined;
   let offset = 14;
 
   for (let t = 0; t < numTracks && offset + 8 <= data.byteLength; t++) {
@@ -96,6 +97,12 @@ export function parseMidiFile(buffer: ArrayBuffer, fileName: string = "Custom So
         if (metaType === 0x51 && metaLen === 3 && trkOffset + 3 <= trackEnd) {
           const tempo = (data.getUint8(trkOffset) << 16) | (data.getUint8(trkOffset + 1) << 8) | data.getUint8(trkOffset + 2);
           tempoEvents.push({ tick: curTick, tempoMicros: tempo });
+        } else if (metaType === 0x58 && metaLen >= 2 && trkOffset + 2 <= trackEnd && !timeSignature) {
+          const num = data.getUint8(trkOffset);
+          const den = 1 << Math.min(6, data.getUint8(trkOffset + 1));
+          if (num > 0 && den > 0) {
+            timeSignature = { numerator: num, denominator: den };
+          }
         }
         trkOffset += metaLen;
       } else if (status === 0xf0 || status === 0xf7) {
@@ -282,6 +289,7 @@ export function parseMidiFile(buffer: ArrayBuffer, fileName: string = "Custom So
     title: fileName.replace(/\.[^/.]+$/, ""),
     artist: "Imported MIDI",
     bpm: initialBpm,
+    timeSignature: timeSignature ?? { numerator: 4, denominator: 4 },
     duration: maxTime + 2,
     tracks: parsedTracks,
   };

@@ -19,6 +19,8 @@ export class GameEngine {
   private notes: SongNote[] = [];
   private scoreTracker = new ScoreTracker();
   private hitNotes = new Set<number>();
+  private playbackRate: number = 1;
+  private abLoop: { start: number; end: number } | null = null;
 
   constructor(song: Song, options: EngineOptions = { mode: "wait" }) {
     this.song = song;
@@ -67,6 +69,26 @@ export class GameEngine {
     return this.handMode;
   }
 
+  public setPlaybackRate(rate: number): void {
+    this.playbackRate = Math.max(0.25, Math.min(2.0, rate || 1));
+  }
+
+  public getPlaybackRate(): number {
+    return this.playbackRate;
+  }
+
+  public setAbLoop(loop: { start: number; end: number } | null): void {
+    if (loop && loop.end > loop.start + 0.1) {
+      this.abLoop = { start: Math.max(0, loop.start), end: loop.end };
+    } else {
+      this.abLoop = null;
+    }
+  }
+
+  public getAbLoop(): { start: number; end: number } | null {
+    return this.abLoop;
+  }
+
   public start(): void {
     this.isRunning = true;
   }
@@ -105,12 +127,13 @@ export class GameEngine {
 
   public update(deltaTime: number): void {
     if (!this.isRunning) return;
+    const scaledDt = deltaTime * this.playbackRate;
 
     if (this.mode === "wait") {
       const targets = this.getCurrentTargetNotes();
       if (targets.length > 0) {
         const earliestTime = targets[0].startTime;
-        if (this.currentTime + deltaTime >= earliestTime) {
+        if (this.currentTime + scaledDt >= earliestTime) {
           const hasUnhitTarget = targets.some((_, idx) => !this.hitNotes.has(this.currentNoteIndex + idx));
           if (hasUnhitTarget) {
             this.currentTime = earliestTime;
@@ -121,7 +144,12 @@ export class GameEngine {
       }
     }
 
-    this.currentTime += deltaTime;
+    this.currentTime += scaledDt;
+
+    if (this.abLoop && this.currentTime >= this.abLoop.end) {
+      this.seekTo(this.abLoop.start);
+      return;
+    }
 
     if (this.mode === "rhythm") {
       while (

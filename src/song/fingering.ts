@@ -86,8 +86,15 @@ function transitionCost(
       // Cramped finger spacing
       cost += (minComf - absSemi) * 1.5;
     } else if (absSemi > maxComf) {
-      // Leaps >= 8 semitones are whole-hand repositions rather than static stretches
-      cost += absSemi >= 8 ? 1.2 : (absSemi - maxComf) * 2.5;
+      // Octave / major-7th arpeggio reaches (11-12 semitones) favor natural 1-5 and 1-4 pivots over 1-2/1-3
+      if (absSemi >= 11 && absSemi <= 12) {
+        if (lowF === 1 && highF === 5) cost += 0.4;
+        else if (lowF === 1 && highF === 4) cost += 0.9;
+        else if (lowF === 1 && highF === 3) cost += 2.8;
+        else cost += (absSemi - maxComf) * 2.5;
+      } else {
+        cost += absSemi >= 8 ? 1.2 : (absSemi - maxComf) * 2.5;
+      }
     } else {
       // Prefer adjacent fingers for stepwise motion;
       // thumb-to-pinky (1-5) on a 5th (7-8 semitones) is natural without step penalty
@@ -187,7 +194,12 @@ function chordStaticCost(notes: SongNote[], fingers: Finger[], hand: Hand): numb
       if (absSemi < minComf) {
         cost += (minComf - absSemi) * 1.5;
       } else if (absSemi > maxComf) {
-        cost += (absSemi - maxComf) * 2.5;
+        // Allow ergonomic 1-4 octave pivot (especially on black-key octaves where pinky is awkward)
+        if (lowF === 1 && highF === 4 && absSemi >= 10 && absSemi <= 12) {
+          cost += 1.4;
+        } else {
+          cost += (absSemi - maxComf) * 2.5;
+        }
       } else if (hand === "right" || hand === "left") {
         // Gentle preference for natural spacing inside comfortable span
         const idealSpan = (highF - lowF) * 1.85;
@@ -273,7 +285,7 @@ export function assignHandFingering(
   while (start < n) {
     const t0 = sorted[start].startTime;
     let end = start + 1;
-    while (end < n && sorted[end].startTime - t0 <= 0.035) {
+    while (end < n && sorted[end].startTime - t0 <= 0.055) {
       end++;
     }
     const rawGroup = sorted.slice(start, end);
@@ -488,7 +500,7 @@ export function getUpcomingHandGuide(
 
   for (let i = firstIdx; i < notes.length; i++) {
     const n = notes[i];
-    if (n.startTime - t0 > 0.035) break;
+    if (n.startTime - t0 > 0.055) break;
     if ((n.hand || "right") !== hand) continue;
     if (n.finger) {
       fingerToMidi.set(n.finger, n.midiNumber);

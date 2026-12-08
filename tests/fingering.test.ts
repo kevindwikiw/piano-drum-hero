@@ -220,4 +220,23 @@ describe("Piano Fingering Solver (Parncutt 1997 DP)", () => {
       5, 4, 3, 2, 1, 3, 2, 1,
     ]);
   });
+
+  it("pivots to 1-4 on black-key octaves and keeps 1-5 on white-key octaves & broken octave arpeggios", () => {
+    const blackOctaveLh: SongNote[] = [
+      { midiNumber: 42, startTime: 0, duration: 0.5, hand: "left" }, // F#2
+      { midiNumber: 54, startTime: 0, duration: 0.5, hand: "left" }, // F#3
+    ];
+    const whiteOctaveLh: SongNote[] = [
+      { midiNumber: 48, startTime: 0, duration: 0.5, hand: "left" }, // C3
+      { midiNumber: 60, startTime: 0, duration: 0.5, hand: "left" }, // C4
+    ];
+    const brokenOctaveRh: SongNote[] = [
+      { midiNumber: 60, startTime: 0, duration: 0.5, hand: "right" }, // C4
+      { midiNumber: 72, startTime: 0.5, duration: 0.5, hand: "right" }, // C5
+    ];
+
+    expect(assignHandFingering(blackOctaveLh, "left").map((n) => n.finger)).toEqual([4, 1]);
+    expect(assignHandFingering(whiteOctaveLh, "left").map((n) => n.finger)).toEqual([5, 1]);
+    expect(assignHandFingering(brokenOctaveRh, "right").map((n) => n.finger)).toEqual([1, 5]);
+  });
 });

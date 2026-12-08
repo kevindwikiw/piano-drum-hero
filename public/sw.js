@@ -1,33 +1,41 @@
-const CACHE_NAME = "piano-drum-hero-v23";
+const CACHE_NAME = "piano-drum-hero-v24";
 const PRECACHE_URLS = ["/", "/manifest.json", "/icon.svg"];
+const IS_LOCALHOST = self.location.hostname === "localhost" || self.location.hostname === "127.0.0.1";
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE_URLS))
-  );
+  if (!IS_LOCALHOST) {
+    event.waitUntil(
+      caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE_URLS))
+    );
+  }
   self.skipWaiting();
 });
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+      Promise.all(
+        keys
+          .filter((k) => IS_LOCALHOST || k !== CACHE_NAME)
+          .map((k) => caches.delete(k))
+      )
     )
   );
   self.clients.claim();
 });
 
 self.addEventListener("fetch", (event) => {
+  if (IS_LOCALHOST) return;
   const { request } = event;
   if (request.method !== "GET") return;
 
   const url = new URL(request.url);
-  if (url.origin !== self.location.origin || url.pathname.startsWith("/api/")) {
+  if (url.origin !== self.location.origin || url.pathname.startsWith("/api/") || url.pathname.includes("hmr")) {
     return;
   }
 
-  // Cache-first for immutable hashed /static/ assets
-  if (url.pathname.startsWith("/static/")) {
+  // Cache-first only for content-hashed /static/ assets
+  if (url.pathname.startsWith("/static/") && /\.[0-9a-f]{8,}\./i.test(url.pathname)) {
     event.respondWith(
       caches.match(request).then(
         (cached) =>
