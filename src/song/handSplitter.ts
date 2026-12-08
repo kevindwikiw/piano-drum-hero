@@ -118,8 +118,8 @@ function assignDynamicHands(notes: SongNote[]): SongNote[] {
 export function partitionSongHands(song: Song): Song {
   const partitionedTracks: Track[] = [];
 
-  if (song.tracks.length >= 2) {
-    // Determine which track is treble vs bass by average MIDI pitch
+  if (song.tracks.length === 2) {
+    // Standard 2-track piano MIDI: higher-pitch track -> Right Hand, lower-pitch track -> Left Hand
     const avgPitch = (notes: SongNote[]) =>
       notes.length > 0 ? notes.reduce((sum, n) => sum + n.midiNumber, 0) / notes.length : 60;
 
@@ -137,13 +137,28 @@ export function partitionSongHands(song: Song): Song {
       name: song.tracks[lhTrackIdx].name || "Left Hand",
       notes: song.tracks[lhTrackIdx].notes.map((n) => ({ ...n, hand: "left" as Hand })),
     });
-
-    // Append any remaining tracks with dynamic hand separation
-    for (let i = 2; i < song.tracks.length; i++) {
-      partitionedTracks.push({
-        name: song.tracks[i].name,
-        notes: assignDynamicHands(song.tracks[i].notes),
-      });
+  } else if (song.tracks.length >= 3) {
+    // Multi-track MIDI (e.g. Melody + Chords + Bass + Pad): assign each track by pitch register or dynamically
+    const avgPitch = (notes: SongNote[]) =>
+      notes.length > 0 ? notes.reduce((sum, n) => sum + n.midiNumber, 0) / notes.length : 60;
+    for (const trk of song.tracks) {
+      const avg = avgPitch(trk.notes);
+      if (avg < 56) {
+        partitionedTracks.push({
+          ...trk,
+          notes: trk.notes.map((n) => ({ ...n, hand: (n.hand ?? "left") as Hand })),
+        });
+      } else if (avg >= 63) {
+        partitionedTracks.push({
+          ...trk,
+          notes: trk.notes.map((n) => ({ ...n, hand: (n.hand ?? "right") as Hand })),
+        });
+      } else {
+        partitionedTracks.push({
+          ...trk,
+          notes: assignDynamicHands(trk.notes),
+        });
+      }
     }
   } else {
     // Single track dynamic hand separation

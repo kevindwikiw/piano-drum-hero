@@ -275,6 +275,22 @@ export function parseMidiFile(buffer: ArrayBuffer, fileName: string = "Custom So
   }
 
   const initialBpm = Math.round(60000000 / tempoTimeline[0].tempoMicros);
+  const beatSec = 60 / Math.max(40, Math.min(260, initialBpm || 120));
+  const sixteenthSec = beatSec * 0.25;
+
+  // Quantize non-drum MIDI notes onto clean 1/16-beat grid & normalize staccato durations
+  for (const trk of parsedTracks) {
+    if (trk.isDrum) continue;
+    for (const n of trk.notes) {
+      const qStart = Math.round(n.startTime / sixteenthSec) * sixteenthSec;
+      if (Math.abs(n.startTime - qStart) <= 0.045) {
+        n.startTime = qStart;
+      }
+      const qDur = Math.max(sixteenthSec, Math.round(n.duration / sixteenthSec) * sixteenthSec);
+      n.duration = qDur;
+    }
+  }
+
   let maxTime = 10;
   for (const trk of parsedTracks) {
     for (const n of trk.notes) {
